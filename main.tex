@@ -1,0 +1,97 @@
+\documentclass[12pt,a4paper]{report}
+
+\input{preambule}
+
+\begin{document}
+
+% ============================
+% PAGE DE GARDE
+% ============================
+
+\begin{titlepage}
+    \centering
+
+    {\Large UNIVERSITÉ DE FIANARANTSOA\par}
+    \vspace{0.3cm}
+    {\large École Nationale d'Informatique\par}
+    \vspace{0.3cm}
+    {\large Licence 3 -- Informatique\par}
+
+    \vspace{1.5cm}
+
+    % Décommenter si le logo existe
+    % \includegraphics[width=3cm]{figures/logo.png}
+
+    \vfill
+
+    {\large CALCUL NUMÉRIQUE\par}
+
+    \vspace{0.5cm}
+    \rule{\textwidth}{1pt}
+    \vspace{0.5cm}
+
+    {\Huge\bfseries
+    Résolution des équations différentielles
+    du second ordre\par}
+
+    \vspace{0.5cm}
+
+    {\Large
+    Approches analytiques, numériques
+    et simulation interactive\par}
+
+    \vspace{0.5cm}
+    \rule{\textwidth}{1pt}
+
+    \vfill
+
+    \begin{flushleft}
+        \textbf{Réalisé par :}
+        \begin{itemize}
+            \item ARSON Rovatiana Media
+            \item FANOMEZANTSOA Tefiniaina
+            \item RANDRIAMIARIMANANA Nomenjanahary
+            \item RATSIMBAZAFY Fitahiana Christalin
+        \end{itemize}
+
+        \textbf{Enseignant :} RALAIVAO Jean Christian - Maître de conférences
+    \end{flushleft}
+
+    \vfill
+
+    {\large Année universitaire 2025--2026}
+
+\end{titlepage}
+
+% ============================
+% TABLES ET SOMMAIRES
+% ============================
+
+\pagenumbering{roman}
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\clearpage
+\pagenumbering{arabic}
+
+% ============================
+% CHAPITRES
+% ============================
+
+\input{chapitres/introduction}
+\input{chapitres/generalites}
+\input{chapitres/resolution_analytique}
+\input{chapitres/resolution_numerique}
+\input{chapitres/simulation}
+\input{chapitres/conclusion}
+
+% ============================
+% BIBLIOGRAPHIE
+% ============================
+
+\bibliographystyle{plain}
+\bibliography{bibliographie}
+
+\end{document}
