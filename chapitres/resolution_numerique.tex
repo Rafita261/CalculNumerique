@@ -73,7 +73,7 @@ globale par environ $2^p$, ce qui fonde la mesure de l'\emph{ordre observé}
   p_{\mathrm{obs}} = \log_2\frac{E(h)}{E(h/2)} ,
   \label{eq:ordre-observe}
 \end{equation}
-utilisée au chapitre~\ref{chap:simulation}. Le facteur $e^{\Lambda(x_f-x_0)}$
+utilisée à la section~\ref{sec:convergence-experimentale}. Le facteur $e^{\Lambda(x_f-x_0)}$
 rappelle que la constante d'erreur peut croître rapidement avec la longueur de
 l'intervalle.
 
@@ -352,3 +352,151 @@ principale limite des méthodes explicites ; on y remédie avec des méthodes
 implicites (Euler implicite, méthodes BDF) dont la région de stabilité
 contient tout le demi-plan gauche. La vérification expérimentale de cette
 prévision est présentée à la section~\ref{sec:stabilite-experimentale}.
+
+\section{Étude expérimentale de la convergence}
+\label{sec:convergence-experimentale}
+
+\subsection{Protocole}
+
+On résout le problème de référence~\eqref{eq:probleme} sur $I=[0,2]$ avec les
+quatre méthodes et une suite de pas $h=0{,}2/2^k$, $k=0,\dots,5$, qui divisent
+tous l'intervalle ($N=10$ à $320$ pas). Pour chaque calcul, on mesure par
+rapport à la \emph{solution analytique}~\eqref{eq:solution-exacte} (et non en
+comparant une méthode à elle-même) :
+\begin{itemize}
+  \item l'erreur maximale sur la grille
+        $E_\infty(h)=\max_{0\le n\le N}\abs{\yex(x_n)-y_n}$ ;
+  \item l'erreur maximale sur la dérivée $\max_n\abs{\yex'(x_n)-v_n}$ ;
+  \item l'erreur à l'extrémité $\abs{\yex(2)-y_N}$ ;
+\end{itemize}
+puis l'ordre observé~\eqref{eq:ordre-observe} entre deux pas successifs. Toutes
+les approximations sont comparées aux mêmes points $x_n$ et partent des mêmes
+conditions initiales. Les résultats sont produits par la commande
+\begin{center}
+  \texttt{PYTHONPATH=sources python -m edo.convergence}
+\end{center}
+qui écrit \texttt{resultats/convergence.csv} (toutes les valeurs, à pleine
+précision), le tableau~\ref{tab:convergence} et la
+figure~\ref{fig:convergence} ; le tableau inclus dans ce rapport est le fichier
+généré, sans recopie manuelle.
+
+\begin{table}[H]
+  \centering
+  \caption{Erreur $E_\infty(h)$ sur $y$ et ordre observé
+    $p_{\mathrm{obs}}=\log_2\bigl(E_\infty(2h)/E_\infty(h)\bigr)$ sur $[0,2]$,
+    pour $y(0)=y'(0)=1$.}
+  \label{tab:convergence}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \input{resultats/tab_convergence.tex}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{convergence.pdf}
+  \caption{Erreur globale $E_\infty(h)$ en fonction du pas $h$ (échelle
+    log-log), pour $h=2/2^k$, $k=1,\dots,14$, sur $[0,2]$. Les droites en
+    pointillés ont pour pentes 1, 2 et 4.}
+  \label{fig:convergence}
+\end{figure}
+
+\subsection{Résultats et interprétation}
+
+\paragraph{Ordres observés.} Le tableau~\ref{tab:convergence} confirme la
+théorie : quand $h$ est divisé par~2, l'erreur est divisée par environ $2$
+pour Euler, $4$ pour les méthodes d'ordre~2 et $16$ pour RK4. Les ordres
+observés tendent vers $1$, $2$ et $4$ ($1{,}01$, $2{,}00$ et $4{,}01$ au dernier
+raffinement). Pour les plus grands pas, ils sont légèrement supérieurs
+($1{,}11$ pour Euler, $4{,}14$ pour RK4) : on n'est pas encore dans le régime
+asymptotique, où le terme dominant $Ch^p$ de l'erreur l'emporte nettement sur
+les termes d'ordre supérieur. Sur la figure~\ref{fig:convergence}, les courbes
+sont des droites parallèles aux droites de référence de pentes $1$, $2$ et $4$.
+
+\paragraph{Constantes d'erreur.} À pas égal, RK4 est de très loin la plus
+précise : pour $h=0{,}1$, son erreur ($5{,}8\times10^{-7}$) est environ
+$10^5$ fois plus faible que celle d'Euler ($7{,}5\times10^{-2}$). Même en
+tenant compte de son coût (4 évaluations de $F$ par pas contre 1), RK4 avec
+$h=0{,}2$ (40 évaluations) fait mieux ($1{,}0\times10^{-5}$) qu'Euler avec
+$h=0{,}006\,25$ (320 évaluations, $4{,}4\times10^{-3}$). Les deux méthodes
+d'ordre~2 ont le même ordre mais pas la même constante : sur ce problème,
+Heun est environ $2{,}8$ fois plus précise que le point milieu. L'ordre fixe
+la \emph{vitesse} de convergence, la constante en fixe le \emph{niveau}.
+
+\paragraph{Limite due à l'arrondi.} Pour RK4, l'erreur cesse de décroître
+vers $h\approx10^{-3}$ et stagne autour de $10^{-14}$ : on atteint le plancher
+des erreurs d'arrondi accumulées sur environ $2000$ pas, quelques centaines de
+fois la précision machine. Les ordres calculés dans cette zone n'ont aucune
+signification (ils fluctuent entre $-1$ et $0{,}2$), c'est pourquoi le
+tableau~\ref{tab:convergence} et les tests automatisés se limitent à
+$h\ge0{,}006\,25$, où toutes les erreurs dépassent $10^{-11}$. Euler et les
+méthodes d'ordre~2 restent, sur toute la plage testée, loin de ce plancher.
+
+\subsection{Validation automatisée}
+
+Le fichier \texttt{tests/test\_convergence.py} transforme ces constats en
+tests reproductibles : décroissance stricte de $E_\infty$ et de l'erreur finale
+quand $h$ diminue ; ordre observé à $\pm0{,}15$ de la théorie pour Euler et
+les méthodes d'ordre~2 et à $\pm0{,}3$ pour RK4 sur les raffinements à partir
+de $h=0{,}1$ (tolérances justifiées par l'écart pré-asymptotique observé
+ci-dessus) ; erreurs finies, positives et supérieures à $10^{-12}$ (régime
+hors arrondi) ; test de non-régression sur Euler avec $h=0{,}5$, dont les
+valeurs dyadiques $y_4=1{,}031\,25$ et $v_4=-1{,}046\,875$ ont été calculées à la
+main, l'erreur étant comparée à une valeur exacte $\yex(2)$ évaluée
+indépendamment en précision étendue ; refus explicite d'une grille mal
+construite ou d'une suite de pas non décroissante.
+
+\section{Étude expérimentale de la stabilité}
+\label{sec:stabilite-experimentale}
+
+Pour tester la prévision~\eqref{eq:abscisse-critique}, on intègre le problème
+de référence sur l'intervalle étendu $[0,40]$, bien au-delà de l'intervalle de
+comparaison, avec $h=0{,}2$ et $h=0{,}1$. La solution exacte y décroît
+régulièrement de $1{,}38$ à $0{,}025$. Le tableau~\ref{tab:stabilite} compare
+l'abscisse critique théorique $x_c$, l'abscisse à laquelle l'erreur devrait
+dépasser~1 si toute l'erreur présente en $x_c$ portait sur le mode raide
+(produit des facteurs d'amplification $\abs{R(h\lambda_-(x_n))}$ au-delà de
+$x_c$), et l'abscisse observée où $\abs{\yex(x_n)-y_n}$ dépasse~1.
+
+\begin{table}[H]
+  \centering
+  \caption{Apparition de l'instabilité sur $[0,40]$ : abscisse critique
+    $x_c=\alpha/h+h/\alpha$, abscisse d'explosion prévue et observée.}
+  \label{tab:stabilite}
+  \small
+  \input{resultats/tab_stabilite.tex}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{stabilite.pdf}
+  \caption{Erreur $\abs{\yex(x_n)-y_n}$ (échelle logarithmique) sur $[0,40]$
+    pour Euler ($h=0{,}1$) et RK4 ($h=0{,}1$ et $h=0{,}2$). Les tirets
+    verticaux marquent les abscisses critiques $x_c$.}
+  \label{fig:stabilite}
+\end{figure}
+
+La figure~\ref{fig:stabilite} montre le comportement prévu : tant que
+$x<x_c$, l'erreur reste petite et décroît même, car la solution elle-même
+s'amortit ; peu après $x_c$, elle se met à croître exponentiellement (droite
+de pente croissante en échelle logarithmique) jusqu'à dépasser $10^{6}$, alors
+que la solution exacte vaut moins de $0{,}05$. Dans tous les cas, l'explosion
+est postérieure à $x_c$, et diviser le pas par deux repousse l'instabilité
+d'un facteur proche de deux ($x_c$ passe de $14{,}0$ à $27{,}9$ pour RK4), comme
+l'indique~\eqref{eq:abscisse-critique}.
+
+Pour Heun et RK4, l'abscisse d'explosion prévue coïncide à $0{,}2$ près avec
+l'observation : l'analyse de stabilité «~à coefficient gelé~» suffit à
+expliquer quantitativement le phénomène. Pour Euler et le point milieu,
+l'explosion est observée plus tard que prévu ($31{,}2$ au lieu de $23{,}6$ pour
+Euler avec $h=0{,}1$). L'estimation suppose en effet que toute l'erreur en
+$x_c$ porte sur le mode raide ; or, pour ces méthodes moins précises, l'erreur
+en $x_c$ (de l'ordre de $10^{-3}$, visible comme un plateau sur la figure) est
+dominée par la composante \emph{lente}, accumulée depuis le début, tandis que
+la composante raide, seule amplifiée, est bien plus petite et met plus de pas à
+atteindre l'ordre de l'unité. L'estimation est alors une borne inférieure.
+
+En conclusion, la précision mesurée sur $[0,2]$ ne garantit rien sur un
+intervalle plus long : pour intégrer ce problème jusqu'à $x=X$ avec une
+méthode explicite, il faut un pas $h\lesssim\alpha/X$, quelle que soit la
+précision souhaitée. C'est la signature de la raideur, qui justifierait
+l'emploi de méthodes implicites pour des intégrations à très long terme.
