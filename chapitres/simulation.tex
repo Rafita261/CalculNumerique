@@ -1,0 +1,320 @@
+\chapter{Simulation et comparaison des méthodes}
+\label{chap:simulation}
+
+Ce chapitre présente l'outil de simulation développé pour le projet et les
+expériences menées avec lui. L'objectif est double : rendre \emph{visibles}
+les effets de la méthode et du pas sur la solution, et garantir que chaque
+figure et chaque tableau du rapport peut être régénéré à l'identique par une
+seule commande.
+
+\section{L'outil de simulation}
+
+\subsection{Architecture logicielle}
+
+Le code Python est organisé en un petit paquet, \texttt{sources/edo}, dont
+chaque module a une responsabilité unique (tableau~\ref{tab:modules}). Les
+dépendances vont toujours des modules de haut niveau vers les modules de bas
+niveau : \texttt{simulation} utilise \texttt{methodes} et \texttt{analytique},
+qui utilisent \texttt{modele} ; aucune donnée du problème n'est dupliquée.
+
+\begin{table}[H]
+  \centering
+  \caption{Modules du paquet \texttt{sources/edo} et tests associés.}
+  \label{tab:modules}
+  \begin{tabular}{lll}
+    \toprule
+    Module & Rôle & Tests \\
+    \midrule
+    \texttt{modele.py}      & données du problème, second membre $F$ & \texttt{test\_modele.py} \\
+    \texttt{reference.py}   & solution exacte symbolique (SymPy)     & \texttt{test\_modele.py} \\
+    \texttt{analytique.py}  & solution exacte numérique (Dawson)     & \texttt{test\_analytique.py} \\
+    \texttt{methodes.py}    & Euler, RK2, Heun, RK4, grille          & \texttt{test\_methodes.py} \\
+    \texttt{convergence.py} & erreurs, ordres, stabilité             & \texttt{test\_convergence.py} \\
+    \texttt{simulation.py}  & figures, tableaux, interface           & \texttt{test\_simulation.py} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Les calculs ont été réalisés avec Python~3.13, NumPy~2.5~\cite{harris2020},
+SciPy~1.18~\cite{virtanen2020} (uniquement pour la fonction de Dawson et les
+contrôles secondaires), SymPy~1.14~\cite{meurer2017} et
+Matplotlib~3.11~\cite{hunter2007}.
+
+\subsection{Trois modes d'utilisation}
+
+Le module \texttt{simulation} s'utilise en ligne de commande, depuis la racine
+du dépôt, de trois façons :
+\begin{lstlisting}[language=bash]
+# 1. Mode batch : regenere toutes les figures et tableaux du rapport
+PYTHONPATH=sources python -m edo.simulation batch
+
+# 2. Une simulation parametree (affichee, ou enregistree avec --sortie)
+PYTHONPATH=sources python -m edo.simulation comparer \
+    --methodes euler rk2 rk4 --h 0.1 --x0 0 --xf 2 --y0 1 --v0 1 \
+    --sortie comparaison.pdf
+
+# 3. Interface interactive a curseurs
+PYTHONPATH=sources python -m edo.simulation interactif
+\end{lstlisting}
+Le mode \texttt{comparer} affiche aussi un bilan numérique ; pour la
+commande ci-dessus, il donne :
+\begin{lstlisting}
+Euler explicite      erreur max = 7.526e-02   y(xf) = 0.7957850869
+RK2 (point milieu)   erreur max = 3.407e-03   y(xf) = 0.7721015622
+RK4 classique        erreur max = 5.792e-07   y(xf) = 0.7753228974
+exacte               y(xf) = 0.7753233578
+\end{lstlisting}
+Un réglage invalide n'est jamais ignoré : par exemple \texttt{--h 0.3} sur
+$[0,2]$ provoque l'arrêt avec le message «~le pas h=0.3 ne divise pas
+l'intervalle [0.0, 2.0] (longueur / h = 6.66667)~» et un code de sortie non
+nul.
+
+\subsection{Cœur de la simulation}
+
+Toutes les expériences passent par la fonction \texttt{simuler}, qui valide les
+réglages, lance chaque méthode sur la même grille et conserve le problème de
+Cauchy pour pouvoir recalculer la référence exacte :
+\begin{lstlisting}[language=Python]
+def simuler(liste_methodes, h, x0=0.0, xf=2.0, y0=1.0, v0=1.0):
+    if not liste_methodes:
+        raise ValueError("au moins une méthode doit être choisie")
+    pb = modele.ProblemeCauchy(x0=x0, y0=y0, v0=v0, xf=xf)  # valide x0 < xf
+    sim = Simulation(pb, h)
+    for m in liste_methodes:
+        sim.solutions[m] = methodes.resoudre(m, h, x0, xf, y0, v0)
+    return sim
+
+# Dans la classe Simulation : référence exacte pour LES conditions choisies
+def exacte(self, x=None):
+    pb = self.probleme
+    return analytique.solution_exacte(self.x if x is None else x,
+                                      pb.x0, pb.y0, pb.v0)
+\end{lstlisting}
+La référence n'est donc jamais une donnée codée en dur : elle est évaluée,
+pour chaque simulation, par la formule générale~\eqref{eq:constantes-generales}
+du chapitre~\ref{chap:analytique}. Un test vérifie qu'elle coïncide exactement
+avec \texttt{analytique.solution\_exacte} sur la grille, pour plusieurs jeux de
+conditions initiales.
+
+\subsection{Interface interactive}
+
+La page de garde annonce une \emph{simulation interactive}. Elle est réalisée
+avec les widgets de Matplotlib, sans dépendance supplémentaire
+(figure~\ref{fig:interface}) : des cases à cocher choisissent les méthodes,
+quatre curseurs règlent le nombre de pas $N$, la borne $x_f$ et les conditions
+initiales $y_0$, $v_0$. À chaque modification, la fonction de rappel relance
+\texttt{simuler} et redessine les courbes et les erreurs.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{interface.png}
+  \caption{Interface interactive : solution exacte et approximations (haut),
+    erreurs absolues en échelle logarithmique (milieu), curseurs de réglage
+    (bas) et choix des méthodes (droite). Réglage affiché : $N=20$ pas sur
+    $[0,4]$ ($h=0{,}2$), $y(0)=y'(0)=1$.}
+  \label{fig:interface}
+\end{figure}
+
+Deux choix de conception méritent d'être soulignés :
+\begin{itemize}
+  \item le curseur porte sur le nombre de pas $N$ et non sur $h$ : le pas
+        $h=(x_f-x_0)/N$ divise alors toujours l'intervalle, ce qui évite de
+        proposer à l'utilisateur des réglages structurellement invalides ;
+  \item les erreurs restantes (aucune méthode cochée, par exemple) sont
+        rattrapées et affichées en rouge en haut de la figure au lieu
+        d'interrompre le programme ; dès qu'un réglage valide est choisi, la
+        simulation reprend normalement.
+\end{itemize}
+\begin{lstlisting}[language=Python]
+def mettre_a_jour(self, ...):
+    try:
+        sim = simuler(liste, xf / n, 0.0, xf, y0, v0)
+    except ValueError as exc:                 # réglage invalide
+        self.message.set_text(f"Réglage invalide : {exc}")
+        self.message.set_color("red")
+        return False
+    tracer_comparaison(sim, self.ax_sol, self.ax_err)
+    self.message.set_color("black")
+    return True
+\end{lstlisting}
+Ce comportement est lui-même testé automatiquement (en mode non graphique) :
+un réglage invalide est signalé, puis un réglage valide relance la
+simulation.
+
+\section{Protocole expérimental}
+
+Le tableau~\ref{tab:experiences} récapitule les expériences. Les trois
+premières portent sur le problème de référence~\eqref{eq:probleme} ; les
+expériences E4 et E5 sont des \emph{expériences supplémentaires}, qui
+modifient l'intervalle ou les conditions initiales, et dont la référence exacte
+est recalculée en conséquence.
+
+\begin{table}[H]
+  \centering
+  \caption{Expériences de simulation et paramètres.}
+  \label{tab:experiences}
+  \small
+  \begin{tabular}{clllll}
+    \toprule
+    & Objet & Méthodes & Pas $h$ & Intervalle & $(y_0,v_0)$ \\
+    \midrule
+    E1 & comparaison & les 4 & $0{,}2$ et $0{,}1$ & $[0,2]$ & $(1,1)$ \\
+    E2 & effet du pas & Euler, RK2, RK4 & $0{,}5$ ; $0{,}25$ ; $0{,}1$ ; $0{,}05$ & $[0,2]$ & $(1,1)$ \\
+    E3 & convergence (§\ref{sec:convergence-experimentale}) & les 4 & $0{,}2/2^k$ & $[0,2]$ & $(1,1)$ \\
+    E4 & stabilité (§\ref{sec:stabilite-experimentale}) & les 4 & $0{,}2$ et $0{,}1$ & $[0,40]$ & $(1,1)$ \\
+    E5 & conditions initiales & RK4 & $0{,}1$ & $[0,6]$ & 6 couples \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Comparaison des méthodes (E1)}
+
+Les figures~\ref{fig:comparaison-h02} et~\ref{fig:comparaison-h01} superposent
+la solution exacte et les quatre approximations, avec en dessous l'erreur
+absolue $\abs{\yex(x_n)-y_n}$ en chaque point de grille.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{comparaison_h02.pdf}
+  \caption{E1 : solution exacte et approximations sur $[0,2]$ avec $h=0{,}2$
+    ($N=10$ pas), $y(0)=y'(0)=1$. En bas, erreur absolue en échelle
+    logarithmique.}
+  \label{fig:comparaison-h02}
+\end{figure}
+
+Avec $h=0{,}2$ (figure~\ref{fig:comparaison-h02}), Euler s'écarte nettement de
+la solution : elle surestime le maximum ($1{,}51$ au lieu de $1{,}38$) et le
+décale. Ce biais s'explique géométriquement : Euler suit la tangente au début
+de chaque pas ; or, sur la partie croissante, la solution est concave
+($\yex''<0$), donc la tangente passe au-dessus de la courbe et l'erreur
+s'accumule dans le même sens. Les trois autres méthodes sont visuellement
+confondues avec la solution exacte ; seule l'échelle logarithmique les
+distingue : environ $10^{-2}$ pour les méthodes d'ordre~2 et $10^{-5}$ pour
+RK4. Les creux de la courbe d'erreur du point milieu (vers $x=0{,}8$) et de
+Heun (vers $x=1$) correspondent à des changements de signe de l'erreur, et non
+à une précision exceptionnelle.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{comparaison_h01.pdf}
+  \caption{E1 : même comparaison avec $h=0{,}1$ ($N=20$ pas).}
+  \label{fig:comparaison-h01}
+\end{figure}
+
+Le tableau~\ref{tab:valeurs-h01}, produit par la même exécution que la
+figure~\ref{fig:comparaison-h01}, donne les valeurs numériques en quelques
+points. RK4 reproduit les six décimales affichées ; les méthodes d'ordre~2 en
+donnent deux à trois ; Euler, une seule.
+
+\begin{table}[H]
+  \centering
+  \caption{E1 : valeurs de $y$ en quelques points pour $h=0{,}1$ et erreur
+    maximale sur la grille.}
+  \label{tab:valeurs-h01}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \input{resultats/tab_valeurs_h01.tex}
+\end{table}
+
+\section{Effet du pas (E2)}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{effet_pas_euler.pdf}
+  \caption{E2 : méthode d'Euler sur $[0,2]$ pour $h\in\{0{,}5;\,0{,}25;\,0{,}1;\,0{,}05\}$ :
+    solutions (gauche) et erreur absolue (droite).}
+  \label{fig:effet-pas-euler}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{effet_pas_rk4.pdf}
+  \caption{E2 : méthode RK4 sur $[0,2]$, mêmes pas qu'à la
+    figure~\ref{fig:effet-pas-euler}.}
+  \label{fig:effet-pas-rk4}
+\end{figure}
+
+Les figures~\ref{fig:effet-pas-euler} et~\ref{fig:effet-pas-rk4} montrent la
+convergence «~à l'œil~» : pour Euler, les solutions approchées se resserrent
+progressivement vers la solution exacte quand $h$ diminue, mais même avec
+$h=0{,}05$ l'écart reste visible. Pour RK4, toutes les courbes sont
+indiscernables, même avec seulement $4$ pas ($h=0{,}5$) ; seules les erreurs,
+qui s'étagent de $10^{-3}$ à $10^{-8}$, les distinguent. Le
+tableau~\ref{tab:effet-pas} quantifie l'erreur à l'extrémité $x=2$.
+
+\begin{table}[H]
+  \centering
+  \caption{E2 : erreur à l'extrémité $\abs{\yex(2)-y_N}$ selon le pas.}
+  \label{tab:effet-pas}
+  \input{resultats/tab_effet_pas.tex}
+\end{table}
+
+Entre $h=0{,}1$ et $h=0{,}05$, l'erreur finale est divisée par $2{,}2$ pour
+Euler, $4{,}1$ pour RK2 et $17{,}7$ pour RK4, en accord avec les rapports
+théoriques $2$, $4$ et $16$ et avec l'étude de convergence de la
+section~\ref{sec:convergence-experimentale}. Pour les grands pas ($h=0{,}5$),
+les rapports s'en écartent davantage : on n'est pas encore dans le régime
+asymptotique.
+
+\section{Influence des conditions initiales (E5)}
+
+Cette expérience supplémentaire quitte le problème de référence pour étudier
+six couples $(y_0,v_0)$, toujours en $x_0=0$, sur l'intervalle plus long
+$[0,6]$, avec RK4 et $h=0{,}1$. Pour chaque couple, la référence est
+recalculée par~\eqref{eq:constantes-generales} : $B=v_0$ et $A=y_0$
+puisque $x_0=0$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{sensibilite_ci.pdf}
+  \caption{E5 : solutions pour six conditions initiales $(y_0,v_0)$ sur
+    $[0,6]$. Gauche : solutions exactes (traits) et RK4 avec $h=0{,}1$
+    (points, un sur cinq). Droite : trajectoires RK4 dans le plan de phase
+    $(y,y')$, le point initial étant marqué.}
+  \label{fig:sensibilite}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{E5 : constante $B$, valeur exacte en $x=6$ et erreur maximale de
+    RK4 ($h=0{,}1$) pour chaque condition initiale.}
+  \label{tab:sensibilite}
+  \input{resultats/tab_sensibilite.tex}
+\end{table}
+
+La figure~\ref{fig:sensibilite} et le tableau~\ref{tab:sensibilite} font
+apparaître un comportement que la solution analytique explique entièrement.
+\begin{itemize}
+  \item Les solutions issues de $(1,1)$, $(0,1)$ et $(2,1)$ sont très
+        différentes au départ, mais se rejoignent rapidement et valent toutes
+        $0{,}17175$ en $x=6$. Elles ont la même constante $B=1$ : la
+        composante $Ay_1=Ae^{-x^2/2}$, qui porte la différence de $y_0$, est
+        devenue négligeable ($e^{-18}\approx1{,}5\times10^{-8}$), et il ne
+        reste que $By_2\sim B/x$.
+  \item Pour $(1,0)$, $B=0$ : la solution est la gaussienne $e^{-x^2/2}$,
+        qui s'éteint très vite.
+  \item Pour $(1,-1)$, $B=-1$ : la solution change de signe et tend vers 0
+        par valeurs négatives ; pour $(-1,2)$, $B=2$, la limite est deux fois
+        celle du cas $B=1$.
+\end{itemize}
+Le comportement à long terme ne dépend donc que de l'intégrale première
+$B=y'+xy$ ; dans le plan de phase, toutes les trajectoires s'enroulent vers
+l'origine, la vitesse décroissant en $-B/x^2$. Sur ce problème, RK4 reste
+précis à quelques $10^{-6}$ près pour toutes les conditions initiales testées,
+l'erreur croissant avec l'amplitude des données.
+
+\section{Reproductibilité}
+
+Chaque figure et chaque tableau de ce chapitre est produit par la commande
+\begin{center}
+  \texttt{PYTHONPATH=sources python -m edo.simulation batch}
+\end{center}
+(environ 5 secondes) ; ceux de la section~\ref{sec:convergence-experimentale}
+le sont par \texttt{python -m edo.convergence}. Les tableaux sont inclus dans le rapport
+par \verb|\input{resultats/...}| et ne sont jamais recopiés à la main : un
+nombre cité dans le texte peut toujours être retrouvé dans un fichier généré.
+Les tests de \texttt{tests/test\_simulation.py} vérifient que le mode batch
+produit des fichiers non vides, que les figures ont des titres, des axes et
+des légendes, que les séries ont les bonnes dimensions et partent des
+conditions initiales, et que la ligne de commande comme l'interface refusent
+proprement les réglages invalides.
