@@ -1,0 +1,354 @@
+\chapter{Résolution numérique}
+\label{chap:numerique}
+
+La solution exacte du chapitre~\ref{chap:analytique} n'a pu être obtenue que
+grâce à une structure particulière de l'équation. Ce chapitre présente des
+méthodes qui n'exigent aucune formule close : les \emph{méthodes à un pas}
+explicites d'Euler et de Runge--Kutta. Nous rappelons leur principe et leur
+analyse théorique (consistance, ordre, stabilité, convergence), puis nous
+détaillons leur application au système~\eqref{eq:systeme} et leur
+implémentation en Python. La mesure expérimentale de leur précision fait
+l'objet de la section~\ref{sec:convergence-experimentale}.
+
+\section{Principe des méthodes à un pas}
+
+\subsection{Discrétisation}
+
+On considère un système du premier ordre $U'=F(x,U)$, $U(x_0)=U_0$, posé sur
+$[x_0,x_f]$, avec $U\in\R^2$. On choisit un pas $h>0$ tel que
+$N=(x_f-x_0)/h$ soit entier, et la grille uniforme
+\[
+  x_n = x_0+nh,\qquad n=0,1,\dots,N .
+\]
+Une \emph{méthode à un pas} calcule des approximations $U_n\approx U(x_n)$
+par une récurrence de la forme
+\begin{equation}
+  U_{n+1}=U_n+h\,\Phi(x_n,U_n,h),\qquad U_0 \text{ donné},
+  \label{eq:un-pas}
+\end{equation}
+où la \emph{fonction d'incrément} $\Phi$ est une moyenne pondérée de pentes
+$F$ évaluées en quelques points du pas $[x_n,x_{n+1}]$. La méthode est
+\emph{explicite} lorsque $\Phi$ ne fait pas intervenir $U_{n+1}$.
+
+L'idée de départ est la formule exacte
+\[
+  U(x_{n+1}) = U(x_n)+\int_{x_n}^{x_{n+1}} F\bigl(t,U(t)\bigr)\dd t ,
+\]
+dans laquelle l'intégrale est remplacée par une formule de quadrature ; les
+différentes méthodes correspondent à différentes quadratures.
+
+\subsection{Erreurs, consistance et ordre}
+
+\begin{definition}
+L'\emph{erreur de consistance} (ou erreur locale de troncature) au pas $n$ est
+\[
+  \tau_n(h) = U(x_{n+1}) - U(x_n) - h\,\Phi\bigl(x_n,U(x_n),h\bigr),
+\]
+c'est-à-dire l'erreur commise en un seul pas en partant de la solution exacte.
+La méthode est \emph{consistante} si $\sum_n\norme{\tau_n}\to0$ quand $h\to0$,
+et \emph{d'ordre $p$} s'il existe $C$ indépendante de $h$ telle que
+$\norme{\tau_n(h)}\le C\,h^{p+1}$ pour tout $n$.
+\end{definition}
+
+L'\emph{erreur globale} est $e_n=U(x_n)-U_n$ ; c'est elle qui intéresse
+l'utilisateur. Le résultat fondamental~\cite{demailly2016,hairer1993} relie les
+deux.
+
+\begin{theoreme}[Convergence des méthodes à un pas]
+\label{thm:convergence}
+Si $\Phi$ est lipschitzienne en $U$ de constante $\Lambda$ (la méthode est
+alors \emph{stable}) et si la méthode est d'ordre $p$, alors
+\[
+  \max_{0\le n\le N}\norme{e_n}
+  \le \frac{C}{\Lambda}\Bigl(e^{\Lambda(x_f-x_0)}-1\Bigr)\,h^{p} .
+\]
+\end{theoreme}
+
+En résumé, \emph{consistance d'ordre $p$ + stabilité $\Rightarrow$
+convergence d'ordre $p$} : on perd une puissance de $h$ en passant de l'erreur
+locale ($h^{p+1}$) à l'erreur globale ($h^p$), parce qu'on accumule environ
+$N\propto 1/h$ erreurs locales. Diviser le pas par~2 divise donc l'erreur
+globale par environ $2^p$, ce qui fonde la mesure de l'\emph{ordre observé}
+\begin{equation}
+  p_{\mathrm{obs}} = \log_2\frac{E(h)}{E(h/2)} ,
+  \label{eq:ordre-observe}
+\end{equation}
+utilisée au chapitre~\ref{chap:simulation}. Le facteur $e^{\Lambda(x_f-x_0)}$
+rappelle que la constante d'erreur peut croître rapidement avec la longueur de
+l'intervalle.
+
+\subsection{Erreurs d'arrondi}
+
+Les calculs sont effectués en virgule flottante double précision (IEEE~754,
+précision relative $\varepsilon\approx1{,}1\times10^{-16}$). Chaque pas ajoute
+une erreur d'arrondi d'ordre $\varepsilon$, et $N\propto1/h$ pas
+accumulent une erreur d'arrondi en $O(\varepsilon/h)$. L'erreur totale se
+comporte donc comme $Ch^p+C'\varepsilon/h$ : elle décroît avec $h$ jusqu'à un
+pas optimal, puis \emph{remonte}. Pour Euler ($p=1$) le pas optimal est très
+petit ($h\sim10^{-8}$) ; pour RK4 ($p=4$), le plancher d'arrondi est atteint
+dès $h\approx10^{-3}$ sur notre problème. Il faut en tenir compte pour ne pas
+conclure à tort à une perte d'ordre.
+
+\section{Méthode d'Euler explicite}
+
+\subsection{Construction}
+
+La méthode d'Euler explicite remplace l'intégrale par la méthode des
+rectangles à gauche, c'est-à-dire la pente au début du pas :
+\begin{equation}
+  U_{n+1}=U_n+h\,F(x_n,U_n).
+  \label{eq:euler}
+\end{equation}
+Géométriquement, on suit la tangente à la courbe intégrale passant par
+$(x_n,U_n)$ sur une longueur $h$.
+
+\subsection{Ordre}
+
+Un développement de Taylor de la solution exacte donne
+$U(x_{n+1})=U(x_n)+hU'(x_n)+\frac{h^2}{2}U''(\xi_n)$ avec
+$U'(x_n)=F(x_n,U(x_n))$. L'erreur de consistance vaut donc
+$\tau_n=\frac{h^2}{2}U''(\xi_n)=O(h^2)$ : la méthode est d'ordre~1. Elle est
+simple et peu coûteuse (une évaluation de $F$ par pas), mais il faut des pas
+très petits pour obtenir une précision raisonnable.
+
+\section{Méthodes de Runge--Kutta}
+
+\subsection{Forme générale}
+
+Une méthode de Runge--Kutta explicite à $s$ étages calcule $s$ pentes
+intermédiaires puis les combine :
+\[
+  K_i = F\Bigl(x_n+c_ih,\;U_n+h\sum_{j<i}a_{ij}K_j\Bigr),\quad i=1,\dots,s,
+  \qquad
+  U_{n+1}=U_n+h\sum_{i=1}^s b_iK_i .
+\]
+Elle est entièrement décrite par son \emph{tableau de Butcher}
+$\begin{array}{c|c} c & A\\\hline & b^\top\end{array}$~\cite{butcher2016}. Les
+coefficients sont choisis pour que le développement de Taylor de $U_{n+1}$
+coïncide avec celui de $U(x_{n+1})$ jusqu'à l'ordre le plus élevé possible.
+Le tableau~\ref{tab:butcher} rassemble les quatre méthodes implémentées.
+
+\begin{table}[H]
+  \centering
+  \caption{Tableaux de Butcher des méthodes implémentées.}
+  \label{tab:butcher}
+  \renewcommand{\arraystretch}{1.25}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{cccc}
+    Euler & Point milieu & Heun & RK4 classique \\[4pt]
+    $\begin{array}{c|c} 0 & \\\hline & 1 \end{array}$ &
+    $\begin{array}{c|cc} 0 & & \\ \frac12 & \frac12 & \\\hline & 0 & 1 \end{array}$ &
+    $\begin{array}{c|cc} 0 & & \\ 1 & 1 & \\\hline & \frac12 & \frac12 \end{array}$ &
+    $\begin{array}{c|cccc}
+      0 & & & & \\
+      \frac12 & \frac12 & & & \\
+      \frac12 & 0 & \frac12 & & \\
+      1 & 0 & 0 & 1 & \\\hline
+        & \frac16 & \frac13 & \frac13 & \frac16
+    \end{array}$ \\[4pt]
+    ordre 1 & ordre 2 & ordre 2 & ordre 4
+  \end{tabular}
+\end{table}
+
+\subsection{Méthodes d'ordre 2}
+
+\paragraph{Point milieu (RK2).} On estime d'abord, par un demi-pas d'Euler, la
+valeur au milieu du pas, puis on avance avec la pente évaluée en ce point :
+\begin{equation}
+  K_1=F(x_n,U_n),\qquad
+  K_2=F\!\left(x_n+\tfrac h2,\;U_n+\tfrac h2K_1\right),\qquad
+  U_{n+1}=U_n+hK_2 .
+  \label{eq:rk2}
+\end{equation}
+C'est la quadrature du point milieu appliquée à l'intégrale de $F$. Dans tout
+le rapport, «~RK2~» désigne cette méthode.
+
+\paragraph{Heun.} On fait un pas d'Euler complet pour estimer la pente en fin
+de pas, puis on moyenne les deux pentes (méthode des trapèzes rendue
+explicite) :
+\begin{equation}
+  K_1=F(x_n,U_n),\qquad K_2=F(x_n+h,\;U_n+hK_1),\qquad
+  U_{n+1}=U_n+\tfrac h2\,(K_1+K_2).
+  \label{eq:heun}
+\end{equation}
+Elle est étudiée en complément, pour montrer que deux méthodes de même ordre
+peuvent avoir des constantes d'erreur différentes.
+
+\paragraph{Ordre 2.} Développons pour une fonction scalaire $F$ régulière,
+en notant $F$ et ses dérivées partielles $F_x$, $F_U$ au point $(x_n,U_n)$ :
+$K_2 = F+\frac h2(F_x+F_UF)+O(h^2)$. Or la solution exacte vérifie
+$U''=F_x+F_UF$, donc
+\[
+  U_n+hK_2 = U_n+hF+\frac{h^2}{2}\bigl(F_x+F_UF\bigr)+O(h^3)
+          = U(x_{n+1})+O(h^3),
+\]
+ce qui montre l'ordre~2 ; le calcul est identique pour Heun. Chaque pas coûte
+deux évaluations de $F$.
+
+\subsection{Runge--Kutta classique d'ordre 4}
+
+La méthode RK4 utilise quatre pentes : au début, deux fois au milieu, et à la
+fin du pas,
+\begin{equation}
+  \begin{aligned}
+    K_1 &= F(x_n,U_n), &
+    K_2 &= F\!\left(x_n+\tfrac h2,\;U_n+\tfrac h2K_1\right),\\
+    K_3 &= F\!\left(x_n+\tfrac h2,\;U_n+\tfrac h2K_2\right), &
+    K_4 &= F(x_n+h,\;U_n+hK_3),\\
+    U_{n+1}&=U_n+\frac h6\bigl(K_1+2K_2+2K_3+K_4\bigr). & &
+  \end{aligned}
+  \label{eq:rk4}
+\end{equation}
+Lorsque $F$ ne dépend que de $x$, elle se réduit à la formule de Simpson, ce
+qui en donne l'intuition. Elle est d'ordre~4~\cite{hairer1993,butcher2016} et
+coûte quatre évaluations de $F$ par pas. À coût égal (même nombre total
+d'évaluations), elle est presque toujours bien plus précise que les méthodes
+d'ordre inférieur.
+
+\section{Application au problème étudié}
+
+\subsection{Traitement des deux composantes}
+
+Pour le système~\eqref{eq:systeme}, $U=(u_1,u_2)=(y,y')$ et
+$F(x,U)=\bigl(u_2,\;-xu_2-u_1\bigr)$. Toutes les méthodes avancent le
+\emph{vecteur} $U_n=(y_n,v_n)$ d'un bloc : chaque pente $K_i$ a deux
+composantes, et les états intermédiaires sont calculés avec les \emph{deux}
+composantes de la pente précédente. Il serait faux de mettre à jour $y$ puis
+$v$ séparément avec des pentes prises à des instants différents.
+
+Écrites en composantes, les récurrences d'Euler sont
+\[
+  y_{n+1}=y_n+h\,v_n,\qquad v_{n+1}=v_n+h\,(-x_nv_n-y_n),
+\]
+et celles du point milieu
+\[
+  \begin{aligned}
+    y_{n+1/2}&=y_n+\tfrac h2v_n,&
+    v_{n+1/2}&=v_n+\tfrac h2(-x_nv_n-y_n),\\
+    y_{n+1}&=y_n+h\,v_{n+1/2},&
+    v_{n+1}&=v_n+h\bigl(-x_{n+1/2}\,v_{n+1/2}-y_{n+1/2}\bigr),
+  \end{aligned}
+\]
+avec $x_{n+1/2}=x_n+h/2$. Le coefficient variable $p(x)=x$ est évalué à
+l'abscisse de chaque étage ($x_n$, $x_n+h/2$ ou $x_n+h$) : c'est ce qui
+distingue le traitement d'une équation à coefficients variables de celui d'une
+équation autonome.
+
+\subsection{Exemple : un pas calculé à la main}
+
+Partons de $(x_0,y_0,v_0)=(0,1,1)$ avec $h=0{,}1$. On a $K_1=F(0,(1,1))=(1,-1)$.
+\begin{itemize}
+  \item \textbf{Euler :} $U_1=(1,1)+0{,}1\,(1,-1)=(1{,}1;\ 0{,}9)$.
+  \item \textbf{Point milieu :} $U_{1/2}=(1{,}05;\ 0{,}95)$ en $x=0{,}05$, d'où
+        $K_2=(0{,}95;\ -0{,}05\times0{,}95-1{,}05)=(0{,}95;\ -1{,}0975)$ et
+        $U_1=(1{,}095;\ 0{,}890\,25)$.
+  \item \textbf{Heun :} $K_2=F(0{,}1;\,(1{,}1;\,0{,}9))=(0{,}9;\ -1{,}19)$ et
+        $U_1=(1{,}095;\ 0{,}8905)$.
+  \item \textbf{RK4 :} les quatre pentes donnent
+        $U_1\approx(1{,}094\,679\,573;\ 0{,}890\,532\,043)$.
+\end{itemize}
+La valeur exacte est $\yex(0{,}1)=1{,}094\,679\,812\ldots$ ; le développement
+en série~\eqref{eq:serie} donne bien
+\[
+  1+0{,}1-0{,}005-0{,}000\,333+0{,}000\,0125+0{,}000\,0007\approx1{,}094\,679\,8 .
+\]
+L'erreur sur $y$ après un pas vaut $5{,}3\times10^{-3}$ pour Euler,
+$3{,}2\times10^{-4}$ pour les deux méthodes d'ordre~2 et
+$2{,}4\times10^{-7}$ pour RK4, conformément aux erreurs locales en $O(h^2)$,
+$O(h^3)$ et $O(h^5)$. Ces calculs manuels sont repris dans les tests
+unitaires (\texttt{test\_un\_pas\_\allowbreak contre\_calcul\_manuel}).
+
+\subsection{Algorithme}
+
+L'algorithme~\ref{alg:resolution} décrit la résolution commune aux quatre
+méthodes ; seule la fonction \textsc{Pas} change.
+
+\begin{algorithm}[H]
+  \caption{Résolution du problème de Cauchy par une méthode à un pas}
+  \label{alg:resolution}
+  \KwIn{méthode $M$, pas $h$, intervalle $[x_0,x_f]$, conditions $(y_0,v_0)$}
+  \KwOut{grille $(x_n)$ et approximations $(y_n,v_n)$, $n=0,\dots,N$}
+  \lIf{$M$ inconnue}{\textbf{erreur} «~méthode inconnue~»}
+  \lIf{$h\le0$ ou $x_f\le x_0$ ou donnée non finie}{\textbf{erreur}}
+  $N\leftarrow\mathrm{arrondi}\bigl((x_f-x_0)/h\bigr)$\;
+  \lIf{$\abs{Nh-(x_f-x_0)}>10^{-9}(x_f-x_0)$}{\textbf{erreur} «~$h$ ne divise pas l'intervalle~»}
+  $x_n\leftarrow x_0+nh$ pour $n=0,\dots,N$ ; $x_N\leftarrow x_f$\;
+  $U_0\leftarrow(y_0,v_0)$\;
+  \For{$n\leftarrow0$ \KwTo $N-1$}{
+    $U_{n+1}\leftarrow\textsc{Pas}_M\bigl(F,\,x_n,\,U_n,\,x_{n+1}-x_n\bigr)$\;
+  }
+  \Return{$(x_n)$, $(U_n)$}\;
+\end{algorithm}
+
+\subsection{Implémentation}
+
+Le code se trouve dans le paquet Python \texttt{sources/edo}~:
+\texttt{modele.py} définit le second membre $F$, \texttt{methodes.py} les
+fonctions de pas et la fonction \texttt{resoudre}. Les méthodes sont codées
+explicitement (aucun appel à un solveur de bibliothèque) ; à titre
+d'illustration, la fonction de pas RK4 s'écrit :
+\begin{lstlisting}[language=Python]
+def pas_rk4(f, x, u, h):
+    k1 = f(x, u)
+    k2 = f(x + h / 2, u + h / 2 * k1)
+    k3 = f(x + h / 2, u + h / 2 * k2)
+    k4 = f(x + h, u + h * k3)
+    return u + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+\end{lstlisting}
+La fonction \texttt{resoudre(methode, h, x0, xf, y0, v0)} renvoie un objet
+contenant la grille \texttt{x}, les approximations \texttt{y} et \texttt{v} de
+$y$ et $y'$, la méthode et le pas. Les entrées non admissibles déclenchent une
+exception \texttt{ValueError} explicite plutôt qu'un résultat silencieusement
+faux : pas nul, négatif ou non fini, intervalle vide ou renversé, pas ne
+divisant pas l'intervalle (par exemple $h=0{,}3$ sur $[0,2]$), méthode
+inconnue, conditions initiales non finies. On a fait le choix de \emph{refuser}
+un pas qui ne divise pas l'intervalle plutôt que d'ajuster silencieusement le
+dernier pas, afin que toutes les grilles comparées soient uniformes.
+
+Remarquons enfin qu'un pas de longueur nulle ($h=0$) appliqué directement à
+une fonction de pas restitue l'état initial sans modification, ce que vérifie
+un test ; c'est au niveau de la construction de la grille qu'un tel pas est
+refusé.
+
+\section{Stabilité absolue des schémas explicites}
+\label{sec:stabilite}
+
+Le théorème~\ref{thm:convergence} garantit la convergence quand $h\to0$, mais
+ne dit rien du comportement pour un pas \emph{fixé} sur un intervalle long.
+On l'étudie sur l'équation test de Dahlquist $u'=\lambda u$, $\lambda\in\mathbb C$,
+$\operatorname{Re}\lambda<0$, dont la solution tend vers~0. Une méthode de
+Runge--Kutta explicite y donne $u_{n+1}=R(h\lambda)\,u_n$, où la
+\emph{fonction de stabilité} $R$ est un polynôme :
+\[
+  R_{\mathrm{Euler}}(z)=1+z,\qquad
+  R_{\mathrm{RK2}}(z)=1+z+\frac{z^2}{2},\qquad
+  R_{\mathrm{RK4}}(z)=1+z+\frac{z^2}{2}+\frac{z^3}{6}+\frac{z^4}{24}.
+\]
+Le point milieu et Heun ont la même fonction $R_{\mathrm{RK2}}$. La suite
+numérique reste bornée si et seulement si $\abs{R(h\lambda)}\le1$ : c'est la
+\emph{région de stabilité absolue}. Sur l'axe réel négatif, elle se réduit à
+l'intervalle $h\abs\lambda\le\alpha$ avec $\alpha=2$ pour Euler et RK2, et
+$\alpha\approx2{,}785$ pour RK4~\cite{hairer1993}.
+
+\paragraph{Conséquence pour notre problème.} D'après~\eqref{eq:valeurs-propres},
+pour $x>2$ la matrice $A(x)$ a deux valeurs propres réelles négatives, dont
+la plus grande en module est $\lambda_-(x)=-\bigl(x+\sqrt{x^2-4}\bigr)/2\approx-x$.
+En «~gelant~» le coefficient, le critère de stabilité devient
+$h\abs{\lambda_-(x)}\le\alpha$. Comme $\lambda_-$ vérifie
+$\lambda^2+x\lambda+1=0$, l'égalité $h\abs{\lambda_-}=\alpha$ a lieu pour
+\begin{equation}
+  x_c(h)=\frac{\alpha}{h}+\frac{h}{\alpha}.
+  \label{eq:abscisse-critique}
+\end{equation}
+Au-delà de $x_c$, la composante associée à $\lambda_-$ (qui, dans la solution
+exacte, correspond à $y_1=e^{-x^2/2}$ et s'est éteinte depuis longtemps) est
+\emph{amplifiée} à chaque pas par un facteur $\abs{R}>1$ croissant : la
+solution numérique oscille et explose, alors que la solution exacte décroît
+doucement comme $1/x$. Pour $h=0{,}1$, on prévoit $x_c\approx20{,}05$ pour
+Euler et RK2 et $x_c\approx27{,}89$ pour RK4. Sur l'intervalle de
+comparaison $[0,2]$, en revanche, $h\abs\lambda\le 2h$ : aucune instabilité
+n'est possible pour $h<1$. Ce phénomène, appelé \emph{raideur}, est la
+principale limite des méthodes explicites ; on y remédie avec des méthodes
+implicites (Euler implicite, méthodes BDF) dont la région de stabilité
+contient tout le demi-plan gauche. La vérification expérimentale de cette
+prévision est présentée à la section~\ref{sec:stabilite-experimentale}.
