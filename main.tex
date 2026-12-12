@@ -72,6 +72,7 @@
 \tableofcontents
 \listoffigures
 \listoftables
+\lstlistoflistings
 
 \clearpage
 \pagenumbering{arabic}
@@ -86,12 +87,15 @@
 \input{chapitres/resolution_numerique}
 \input{chapitres/simulation}
 \input{chapitres/conclusion}
+\input{chapitres/annexes}
 
 % ============================
 % BIBLIOGRAPHIE
 % ============================
 
 \bibliographystyle{plain}
+\clearpage
+\addcontentsline{toc}{chapter}{Bibliographie}
 \bibliography{bibliographie}
 
 \end{document}

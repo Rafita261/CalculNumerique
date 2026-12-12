@@ -113,11 +113,9 @@ $x_0\in I$ et tout $(y_0,v_0)\in\R^2$, le problème
 admet une unique solution définie sur \emph{tout} l'intervalle $I$.
 \end{theoreme}
 
-L'énoncé linéaire est plus fort que la version générale : il n'y a pas
-d'explosion en temps fini et la solution est globale. La démonstration passe
-par l'écriture sous forme de système du premier ordre, détaillée ci-dessous,
-dont le second membre est globalement lipschitzien en la variable d'état sur
-tout segment de $I$.
+Dans le cas linéaire, la solution est donc définie sur tout l'intervalle où
+les coefficients sont continus : elle ne peut pas «~exploser~» en un point
+intermédiaire. Ce théorème est admis ici (voir~\cite{demailly2016}).
 
 \subsection{Réduction à un système du premier ordre}
 \label{sec:systeme}
@@ -137,13 +135,13 @@ méthodes numériques du chapitre~\ref{chap:numerique} manipulent : elles sont
 conçues pour les systèmes du premier ordre et s'appliquent alors composante par
 composante, le vecteur $U$ étant avancé d'un seul bloc.
 
-Dans le cas linéaire homogène, $F(x,U)=A(x)U$ avec
+Dans le cas linéaire homogène, le système s'écrit matriciellement
+$U'=A(x)\,U$ avec
 \[
-  A(x)=\begin{pmatrix} 0 & 1\\ -q(x) & -p(x)\end{pmatrix},
+  A(x)=\begin{pmatrix} 0 & 1\\ -q(x) & -p(x)\end{pmatrix}.
 \]
-et $\norme{F(x,U)-F(x,V)}\le \norme{A(x)}\,\norme{U-V}$ : la constante de
-Lipschitz sur un segment $[a,b]\subset I$ est $L=\max_{[a,b]}\norme{A(x)}$,
-finie par continuité des coefficients.
+Pour un programme, cette forme est idéale : l'état est un simple tableau de
+deux nombres, et une seule fonction \texttt{F(x, U)} décrit toute l'équation.
 
 \section{Le modèle retenu}
 \label{sec:modele}

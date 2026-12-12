@@ -75,8 +75,8 @@ on obtient la seconde solution
 
 \subsection{Expression à l'aide de fonctions spéciales}
 
-L'intégrale $\int_0^x e^{t^2/2}\dd t$ n'admet pas de primitive élémentaire
-(résultat de Liouville). Elle s'exprime au moyen de fonctions spéciales
+L'intégrale $\int_0^x e^{t^2/2}\dd t$ ne s'exprime pas à l'aide des fonctions
+usuelles (polynômes, exponentielles, logarithmes\ldots). Elle s'exprime au moyen de fonctions spéciales
 répertoriées~\cite{abramowitz1964,dlmf}. Le changement de variable
 $t=\sqrt2\,s$ donne
 \[
@@ -250,27 +250,51 @@ $\abs{a_{n+2}/a_n}=1/(n+2)\to0$). Le test
 somme des 40 premiers termes coïncide avec la formule~\eqref{eq:solution-exacte}
 à $10^{-12}$ près (en relatif) sur $[0;1{,}5]$.
 
-\subsection{Contrôle symbolique automatisé}
+\subsection{Contrôle symbolique avec Python}
 
-Les calculs ci-dessus ont été vérifiés avec le logiciel de calcul formel
-SymPy~\cite{meurer2017} (version~1.14) dans \texttt{tests/test\_analytique.py}.
-Les tests :
-\begin{enumerate}
-  \item calculent le résidu $R(x)=y''+xy'+y$ de $y_1$, de $y_2$ (écrite avec
-        l'intégrale), de la solution générale $Ay_1+By_2$ avec $A,B$
-        symboliques, et de la solution particulière : il se simplifie en $0$ ;
-  \item résolvent symboliquement le système des conditions initiales et
-        retrouvent $\{A=1,\ B=1\}$ ;
-  \item calculent symboliquement le wronskien et obtiennent $e^{-x^2/2}$ ;
-  \item comparent la formule numérique (fonction de Dawson de
-        SciPy~\cite{virtanen2020}, version~1.18) à l'expression symbolique avec
-        $\erfi$ évaluée en précision étendue (mpmath, 30 chiffres) : l'écart
-        relatif est inférieur à $10^{-14}$ sur $[0,2]$, pour $y$ comme pour
-        $y'$ ;
-  \item confrontent enfin la formule à une intégration numérique indépendante
-        de haute précision (méthode DOP853 de SciPy, tolérances $10^{-12}$),
-        à titre de contrôle secondaire uniquement.
-\end{enumerate}
+Pour éliminer toute erreur de calcul (signe, constante), les calculs à la
+main ont été refaits par le logiciel de calcul formel SymPy~\cite{meurer2017}
+(version~1.14). Le script complet, \texttt{sources/verifications/verif\_symbolique.py},
+est reproduit ci-dessous.
+
+\lstinputlisting[style=python,caption={Vérification symbolique de la solution exacte (SymPy).},label={code:sympy}]{sources/verifications/verif_symbolique.py}
+
+Son exécution (\texttt{python sources/verifications/verif\_symbolique.py})
+produit la sortie suivante, enregistrée automatiquement dans
+\texttt{resultats/verif\_symbolique.txt} :
+
+\lstinputlisting[style=sortie]{resultats/verif_symbolique.txt}
+
+Tous les résidus valent $0$, le wronskien vaut $e^{-x^2/2}$, les constantes
+sont $A=B=1$ et le développement en série coïncide avec~\eqref{eq:serie}.
+SymPy écrit $y_2$ avec la fonction $\erfi$, ce qui est bien la forme
+équivalente donnée plus haut. La dernière ligne confirme que $(1+x)e^{-x^2/2}$
+n'est pas solution.
+
+\paragraph{Tests automatisés.} Les mêmes vérifications, et d'autres, sont
+exécutées à chaque lancement de la suite de tests
+(\texttt{tests/test\_analytique.py}) : la formule numérique (fonction de Dawson
+de SciPy~\cite{virtanen2020}) est comparée à l'expression symbolique évaluée
+avec 30 chiffres significatifs (écart relatif inférieur à $10^{-14}$ sur
+$[0,2]$), pour des conditions initiales quelconques, et, à titre de contrôle
+secondaire, à un solveur de bibliothèque très précis.
+
+\paragraph{Implémentation.} La formule~\eqref{eq:solution-exacte} se traduit
+en quelques lignes ; la fonction de Dawson est fournie par
+\texttt{scipy.special.dawsn} en Python et par \texttt{dawson} en Scilab.
+\begin{lstlisting}[style=python]
+import numpy as np
+from scipy.special import dawsn
+
+def solution_exacte(x):
+    """y(x) = exp(-x^2/2) + sqrt(2) D(x/sqrt(2)),  y(0) = y'(0) = 1."""
+    x = np.asarray(x, dtype=float)
+    return np.exp(-x**2 / 2) + np.sqrt(2) * dawsn(x / np.sqrt(2))
+
+def derivee_exacte(x):
+    """y'(x) = 1 - x y(x)  (intégrale première)."""
+    return 1.0 - x * solution_exacte(x)
+\end{lstlisting}
 
 \section{Propriétés de la solution}
 

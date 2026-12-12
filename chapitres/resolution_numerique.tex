@@ -45,27 +45,23 @@ L'\emph{erreur de consistance} (ou erreur locale de troncature) au pas $n$ est
   \tau_n(h) = U(x_{n+1}) - U(x_n) - h\,\Phi\bigl(x_n,U(x_n),h\bigr),
 \]
 c'est-à-dire l'erreur commise en un seul pas en partant de la solution exacte.
-La méthode est \emph{consistante} si $\sum_n\norme{\tau_n}\to0$ quand $h\to0$,
-et \emph{d'ordre $p$} s'il existe $C$ indépendante de $h$ telle que
-$\norme{\tau_n(h)}\le C\,h^{p+1}$ pour tout $n$.
+La méthode est \emph{d'ordre $p$} s'il existe une constante $C$ indépendante
+de $h$ telle que $\norme{\tau_n(h)}\le C\,h^{p+1}$ pour tout $n$.
 \end{definition}
 
 L'\emph{erreur globale} est $e_n=U(x_n)-U_n$ ; c'est elle qui intéresse
-l'utilisateur. Le résultat fondamental~\cite{demailly2016,hairer1993} relie les
-deux.
+l'utilisateur. Le résultat du cours~\cite{demailly2016} relie les deux.
 
 \begin{theoreme}[Convergence des méthodes à un pas]
 \label{thm:convergence}
-Si $\Phi$ est lipschitzienne en $U$ de constante $\Lambda$ (la méthode est
-alors \emph{stable}) et si la méthode est d'ordre $p$, alors
+Si $F$ est suffisamment régulière et si la méthode est d'ordre $p$, il existe
+une constante $K$, indépendante de $h$, telle que
 \[
-  \max_{0\le n\le N}\norme{e_n}
-  \le \frac{C}{\Lambda}\Bigl(e^{\Lambda(x_f-x_0)}-1\Bigr)\,h^{p} .
+  \max_{0\le n\le N}\norme{e_n} \le K\,h^{p} .
 \]
 \end{theoreme}
 
-En résumé, \emph{consistance d'ordre $p$ + stabilité $\Rightarrow$
-convergence d'ordre $p$} : on perd une puissance de $h$ en passant de l'erreur
+Autrement dit, une méthode d'ordre $p$ converge avec l'ordre $p$ : on perd une puissance de $h$ en passant de l'erreur
 locale ($h^{p+1}$) à l'erreur globale ($h^p$), parce qu'on accumule environ
 $N\propto 1/h$ erreurs locales. Diviser le pas par~2 divise donc l'erreur
 globale par environ $2^p$, ce qui fonde la mesure de l'\emph{ordre observé}
@@ -73,14 +69,15 @@ globale par environ $2^p$, ce qui fonde la mesure de l'\emph{ordre observé}
   p_{\mathrm{obs}} = \log_2\frac{E(h)}{E(h/2)} ,
   \label{eq:ordre-observe}
 \end{equation}
-utilisée à la section~\ref{sec:convergence-experimentale}. Le facteur $e^{\Lambda(x_f-x_0)}$
-rappelle que la constante d'erreur peut croître rapidement avec la longueur de
-l'intervalle.
+utilisée à la section~\ref{sec:convergence-experimentale}. La constante $K$
+dépend du problème et de la longueur de l'intervalle : elle peut devenir
+grande sur un intervalle long.
 
 \subsection{Erreurs d'arrondi}
 
-Les calculs sont effectués en virgule flottante double précision (IEEE~754,
-précision relative $\varepsilon\approx1{,}1\times10^{-16}$). Chaque pas ajoute
+Les calculs sont effectués en virgule flottante double précision (type
+\texttt{float} de Python, \texttt{double} en C, norme IEEE~754, précision
+relative $\varepsilon\approx1{,}1\times10^{-16}$). Chaque pas ajoute
 une erreur d'arrondi d'ordre $\varepsilon$, et $N\propto1/h$ pas
 accumulent une erreur d'arrondi en $O(\varepsilon/h)$. L'erreur totale se
 comporte donc comme $Ch^p+C'\varepsilon/h$ : elle décroît avec $h$ jusqu'à un
@@ -122,8 +119,11 @@ intermédiaires puis les combine :
   \qquad
   U_{n+1}=U_n+h\sum_{i=1}^s b_iK_i .
 \]
-Elle est entièrement décrite par son \emph{tableau de Butcher}
-$\begin{array}{c|c} c & A\\\hline & b^\top\end{array}$~\cite{butcher2016}. Les
+Ses coefficients se présentent sous forme d'un \emph{tableau de Butcher}
+$\begin{array}{c|c} c & A\\\hline & b^\top\end{array}$~\cite{butcher2016} : les
+$c_i$ indiquent où l'on évalue les pentes dans le pas, les $a_{ij}$ comment
+on les combine pour obtenir les états intermédiaires, et les $b_i$ les poids
+de la moyenne finale. Les
 coefficients sont choisis pour que le développement de Taylor de $U_{n+1}$
 coïncide avec celui de $U(x_{n+1})$ jusqu'à l'ordre le plus élevé possible.
 Le tableau~\ref{tab:butcher} rassemble les quatre méthodes implémentées.
@@ -280,78 +280,263 @@ méthodes ; seule la fonction \textsc{Pas} change.
   \Return{$(x_n)$, $(U_n)$}\;
 \end{algorithm}
 
-\subsection{Implémentation}
+\subsection{Implémentation en Python}
 
 Le code se trouve dans le paquet Python \texttt{sources/edo}~:
 \texttt{modele.py} définit le second membre $F$, \texttt{methodes.py} les
 fonctions de pas et la fonction \texttt{resoudre}. Les méthodes sont codées
-explicitement (aucun appel à un solveur de bibliothèque) ; à titre
-d'illustration, la fonction de pas RK4 s'écrit :
-\begin{lstlisting}[language=Python]
+explicitement, sans appel à un solveur de bibliothèque. L'état
+$U_n=(y_n,v_n)$ est un tableau NumPy de deux composantes, ce qui permet
+d'écrire chaque formule de récurrence presque mot pour mot.
+
+\begin{lstlisting}[style=python,caption={Second membre du système (module \texttt{modele.py}).}]
+def second_membre(x, u):
+    """U' = F(x, U) avec U = (y, y') : u1' = u2,  u2' = -x u2 - u1."""
+    return np.array([u[1], -x * u[1] - u[0]])
+\end{lstlisting}
+
+\begin{lstlisting}[style=python,caption={Fonctions de pas (module \texttt{methodes.py}).},label={code:pas}]
+def pas_euler(f, x, u, h):
+    return u + h * f(x, u)
+
+def pas_point_milieu(f, x, u, h):          # RK2
+    k1 = f(x, u)
+    k2 = f(x + h / 2, u + h / 2 * k1)
+    return u + h * k2
+
+def pas_heun(f, x, u, h):
+    k1 = f(x, u)
+    k2 = f(x + h, u + h * k1)
+    return u + h / 2 * (k1 + k2)
+
 def pas_rk4(f, x, u, h):
     k1 = f(x, u)
     k2 = f(x + h / 2, u + h / 2 * k1)
     k3 = f(x + h / 2, u + h / 2 * k2)
     k4 = f(x + h, u + h * k3)
     return u + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+
+# Table de dispatch : nom -> (fonction de pas, ordre théorique)
+METHODES = {"euler": (pas_euler, 1), "rk2": (pas_point_milieu, 2),
+            "heun": (pas_heun, 2), "rk4": (pas_rk4, 4)}
 \end{lstlisting}
-La fonction \texttt{resoudre(methode, h, x0, xf, y0, v0)} renvoie un objet
-contenant la grille \texttt{x}, les approximations \texttt{y} et \texttt{v} de
-$y$ et $y'$, la méthode et le pas. Les entrées non admissibles déclenchent une
+
+Les quatre fonctions ont la même signature \texttt{(f, x, u, h)} : elles sont
+interchangeables, et le choix de la méthode se fait par une simple
+\emph{table de dispatch} (un dictionnaire) au lieu d'une cascade de
+\texttt{if}. Ajouter une méthode revient à écrire une fonction et une ligne
+dans ce dictionnaire. La boucle principale (algorithme~\ref{alg:resolution})
+est alors commune à toutes les méthodes :
+
+\begin{lstlisting}[style=python,caption={Construction de la grille et boucle de résolution.},label={code:resoudre}]
+def grille(x0, xf, h):
+    if not xf > x0:
+        raise ValueError(f"intervalle incohérent : il faut x0 < xf")
+    if not h > 0:
+        raise ValueError(f"le pas doit être strictement positif (reçu h={h})")
+    n = int(round((xf - x0) / h))
+    if n < 1 or abs(n * h - (xf - x0)) > 1e-9 * (xf - x0):
+        raise ValueError(f"le pas h={h} ne divise pas l'intervalle [{x0}, {xf}]")
+    x = x0 + h * np.arange(n + 1)
+    x[-1] = xf                     # dernier point exact
+    return x
+
+def resoudre(methode, h, x0=0.0, xf=2.0, y0=1.0, v0=1.0):
+    if methode not in METHODES:
+        raise ValueError(f"méthode inconnue {methode!r}")
+    pas, _ = METHODES[methode]
+    x = grille(x0, xf, h)
+    u = np.empty((x.size, 2))      # u[n] = (y_n, v_n)
+    u[0] = (y0, v0)
+    for n in range(x.size - 1):
+        u[n + 1] = pas(second_membre, x[n], u[n], x[n + 1] - x[n])
+    return Solution(methode, h, x, u[:, 0], u[:, 1])
+\end{lstlisting}
+
+\paragraph{Exemple d'utilisation.}
+\begin{lstlisting}[style=python]
+>>> from edo import methodes
+>>> sol = methodes.resoudre("rk4", h=0.1)
+>>> sol.x[-1], sol.y[-1]
+(2.0, 0.7753228974250689)
+>>> methodes.resoudre("euler", h=0.3)
+ValueError: le pas h=0.3 ne divise pas l'intervalle [0.0, 2.0] (longueur / h = 6.66667)
+\end{lstlisting}
+
+\paragraph{Gestion des erreurs.} Les entrées non admissibles déclenchent une
 exception \texttt{ValueError} explicite plutôt qu'un résultat silencieusement
 faux : pas nul, négatif ou non fini, intervalle vide ou renversé, pas ne
-divisant pas l'intervalle (par exemple $h=0{,}3$ sur $[0,2]$), méthode
-inconnue, conditions initiales non finies. On a fait le choix de \emph{refuser}
-un pas qui ne divise pas l'intervalle plutôt que d'ajuster silencieusement le
-dernier pas, afin que toutes les grilles comparées soient uniformes.
+divisant pas l'intervalle, méthode inconnue, conditions initiales non finies.
+On a choisi de \emph{refuser} un pas qui ne divise pas l'intervalle plutôt que
+d'ajuster silencieusement le dernier pas, afin que toutes les grilles comparées
+soient uniformes. Un pas de longueur nulle appliqué directement à une fonction
+de pas restitue l'état sans le modifier, ce que vérifie un test ; c'est la
+construction de la grille qui refuse $h=0$.
 
-Remarquons enfin qu'un pas de longueur nulle ($h=0$) appliqué directement à
-une fonction de pas restitue l'état initial sans modification, ce que vérifie
-un test ; c'est au niveau de la construction de la grille qu'un tel pas est
-refusé.
+\subsection{Implémentation en Scilab}
 
-\section{Stabilité absolue des schémas explicites}
+Pour croiser les résultats avec un second langage, les mêmes méthodes ont été
+programmées en Scilab (version 2024.1), logiciel libre de calcul numérique
+très utilisé dans l'enseignement. Le script
+\texttt{sources/scilab/edo.sce} reprend exactement la même grille, les mêmes
+formules et la même solution exacte (Scilab fournit lui aussi la fonction de
+Dawson). Voici sa partie principale :
+
+\begin{lstlisting}[style=scilab,caption={Extrait du script Scilab : second membre, solution exacte et pas RK4.},label={code:scilab}]
+function du = F(x, u)
+    du = [u(2) ; -x*u(2) - u(1)];
+endfunction
+
+function y = y_exacte(x)
+    y = exp(-x.^2/2) + sqrt(2)*dawson(x/sqrt(2));
+endfunction
+
+function u = pas_rk4(x, u, h)
+    k1 = F(x, u);
+    k2 = F(x + h/2, u + h/2*k1);
+    k3 = F(x + h/2, u + h/2*k2);
+    k4 = F(x + h, u + h*k3);
+    u = u + h/6*(k1 + 2*k2 + 2*k3 + k4);
+endfunction
+\end{lstlisting}
+
+Le script complet (annexe~\ref{annexe:scilab}) contient aussi Euler, RK2 et
+une fonction \texttt{resoudre} identique à celle de Python ; il calcule ensuite
+les erreurs pour $h=0{,}2/2^k$, les ordres observés, et compare la solution
+exacte au solveur intégré \texttt{ode} de Scilab. On l'exécute par
+\begin{lstlisting}[style=console]
+$ scilab-cli -nb -nwni -f sources/scilab/edo.sce < /dev/null
+\end{lstlisting}
+et il affiche :
+\lstinputlisting[style=sortie,caption={Sortie du script Scilab.},label={code:scilab-sortie}]{resultats/scilab_sortie.txt}
+
+Les valeurs sont \emph{identiques}, à tous les chiffres affichés, à celles
+obtenues en Python (tableau~\ref{tab:convergence} et
+section~\ref{sec:convergence-experimentale}) : deux implémentations
+indépendantes, dans deux langages, donnent le même résultat, ce qui renforce
+fortement la confiance dans le code. Le solveur \texttt{ode} de Scilab,
+utilisé avec ses tolérances par défaut, s'écarte de la solution exacte de
+$3{,}5\times10^{-7}$, une précision comparable à celle de RK4 avec $h=0{,}1$.
+
+\subsection{Comparaison des deux langages}
+
+\begin{table}[H]
+  \centering
+  \caption{Python et Scilab pour ce projet.}
+  \label{tab:python-scilab}
+  \small
+  \begin{tabular}{>{\bfseries}p{3.4cm}p{5.2cm}p{5.2cm}}
+    \toprule
+    \entete & Python (NumPy) & Scilab \\
+    \midrule
+    Indices & à partir de 0 : \texttt{u[0]} & à partir de 1 : \texttt{U(:, 1)} \\
+    Vecteurs & \texttt{np.array([a, b])} & \texttt{[a ; b]} (colonne) \\
+    Opérations terme à terme & \texttt{x**2} & \texttt{x.\^{}2} \\
+    Choix de la méthode & dictionnaire de fonctions & \texttt{select \ldots\ case} \\
+    Erreurs & exceptions \texttt{ValueError} & \texttt{error(...)} \\
+    Tests automatisés & \texttt{pytest} (104 tests) & comparaison des sorties \\
+    Figures & Matplotlib (PDF) & \texttt{plot2d} (non utilisé ici) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Les deux langages se prêtent bien au calcul numérique. Python a été retenu
+comme langage principal pour son écosystème (tests automatisés, calcul formel
+avec SymPy, interface interactive) ; Scilab sert de vérification
+indépendante.
+
+\section{Complexité et coût des méthodes}
+\label{sec:complexite}
+
+Du point de vue algorithmique, chaque méthode effectue une boucle de $N$
+itérations, et chaque itération coûte un nombre \emph{constant}
+d'évaluations de $F$ (tableau~\ref{tab:cout}). Avec $N=(x_f-x_0)/h$ :
+\begin{itemize}
+  \item complexité en temps : $O(N)=O(1/h)$ ;
+  \item complexité en mémoire : $O(N)$ pour stocker toute la trajectoire
+        (deux réels par point) ; $O(1)$ suffirait si l'on ne gardait que le
+        dernier état.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{Coût et précision des méthodes sur $[0,2]$ (erreur
+    $E_\infty$ issue du tableau~\ref{tab:convergence}).}
+  \label{tab:cout}
+  \begin{tabular}{lcccc}
+    \toprule
+    \entete Méthode & Ordre & Éval. de $F$ / pas & Éval. ($h=0{,}1$) & $E_\infty$ ($h=0{,}1$) \\
+    \midrule
+    Euler & 1 & 1 & 20 & $7{,}5\times10^{-2}$ \\
+    RK2 (point milieu) & 2 & 2 & 40 & $3{,}4\times10^{-3}$ \\
+    RK2 (Heun) & 2 & 2 & 40 & $1{,}2\times10^{-3}$ \\
+    RK4 & 4 & 4 & 80 & $5{,}8\times10^{-7}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+La vraie question pour un informaticien est donc : \emph{quel coût pour une
+précision donnée ?} Pour atteindre une erreur $\varepsilon$, une méthode
+d'ordre $p$ demande $h\approx(\varepsilon/K)^{1/p}$, donc un nombre de pas
+$N\propto\varepsilon^{-1/p}$. Pour $\varepsilon=10^{-6}$ sur notre problème,
+en extrapolant les erreurs mesurées :
+\begin{itemize}
+  \item Euler : $E\approx0{,}75\,h$, il faut $h\approx1{,}3\times10^{-6}$,
+        soit environ $1{,}5$ million de pas ;
+  \item RK2 : $E\approx0{,}34\,h^2$, il faut $h\approx1{,}7\times10^{-3}$,
+        soit environ $1\,200$ pas ($2\,400$ évaluations) ;
+  \item RK4 : $h=0{,}1$ suffit déjà ($E_\infty=5{,}8\times10^{-7}$), soit
+        $20$ pas et $80$ évaluations de $F$.
+\end{itemize}
+RK4 est ainsi des dizaines de milliers de fois moins coûteux qu'Euler à précision égale.
+C'est pourquoi les méthodes d'ordre élevé sont préférées en pratique, bien
+qu'un pas de RK4 coûte quatre fois plus cher qu'un pas d'Euler.
+
+\section{Stabilité des schémas explicites}
 \label{sec:stabilite}
 
-Le théorème~\ref{thm:convergence} garantit la convergence quand $h\to0$, mais
-ne dit rien du comportement pour un pas \emph{fixé} sur un intervalle long.
-On l'étudie sur l'équation test de Dahlquist $u'=\lambda u$, $\lambda\in\mathbb C$,
-$\operatorname{Re}\lambda<0$, dont la solution tend vers~0. Une méthode de
-Runge--Kutta explicite y donne $u_{n+1}=R(h\lambda)\,u_n$, où la
-\emph{fonction de stabilité} $R$ est un polynôme :
-\[
-  R_{\mathrm{Euler}}(z)=1+z,\qquad
-  R_{\mathrm{RK2}}(z)=1+z+\frac{z^2}{2},\qquad
-  R_{\mathrm{RK4}}(z)=1+z+\frac{z^2}{2}+\frac{z^3}{6}+\frac{z^4}{24}.
-\]
-Le point milieu et Heun ont la même fonction $R_{\mathrm{RK2}}$. La suite
-numérique reste bornée si et seulement si $\abs{R(h\lambda)}\le1$ : c'est la
-\emph{région de stabilité absolue}. Sur l'axe réel négatif, elle se réduit à
-l'intervalle $h\abs\lambda\le\alpha$ avec $\alpha=2$ pour Euler et RK2, et
-$\alpha\approx2{,}785$ pour RK4~\cite{hairer1993}.
+Le théorème~\ref{thm:convergence} garantit que l'erreur tend vers 0 quand
+$h\to0$, mais ne dit rien de ce qui se passe pour un pas \emph{fixé} sur un
+intervalle long. Étudions-le sur l'équation modèle $u'=\lambda u$ avec
+$\lambda<0$, dont la solution $u(x)=u_0e^{\lambda x}$ tend vers~0.
 
-\paragraph{Conséquence pour notre problème.} D'après~\eqref{eq:valeurs-propres},
-pour $x>2$ la matrice $A(x)$ a deux valeurs propres réelles négatives, dont
-la plus grande en module est $\lambda_-(x)=-\bigl(x+\sqrt{x^2-4}\bigr)/2\approx-x$.
-En «~gelant~» le coefficient, le critère de stabilité devient
-$h\abs{\lambda_-(x)}\le\alpha$. Comme $\lambda_-$ vérifie
-$\lambda^2+x\lambda+1=0$, l'égalité $h\abs{\lambda_-}=\alpha$ a lieu pour
+\paragraph{Cas d'Euler.} Le schéma donne $u_{n+1}=u_n+h\lambda u_n=(1+h\lambda)\,u_n$,
+donc $u_n=(1+h\lambda)^n u_0$. Cette suite géométrique tend vers~0 comme la
+solution exacte si et seulement si $\abs{1+h\lambda}<1$, c'est-à-dire
+\[
+  h\,\abs\lambda<2 .
+\]
+Si le pas est trop grand ($h\abs\lambda>2$), la raison est inférieure à $-1$ :
+la suite numérique change de signe à chaque pas et son module explose, alors
+que la vraie solution décroît.
+
+\paragraph{Autres méthodes.} Le même calcul pour RK2 donne
+$u_{n+1}=\bigl(1+z+\tfrac{z^2}{2}\bigr)u_n$ avec $z=h\lambda$, et pour RK4
+$u_{n+1}=\bigl(1+z+\tfrac{z^2}{2}+\tfrac{z^3}{6}+\tfrac{z^4}{24}\bigr)u_n$ :
+on retrouve le début du développement de $e^{z}$, ce qui est logique puisque
+la solution exacte vérifie $u(x_{n+1})=e^{h\lambda}u(x_n)$. Une étude de ces
+polynômes montre que la suite reste bornée tant que $h\abs\lambda\le\alpha$,
+avec $\alpha=2$ pour Euler et RK2, et $\alpha\approx2{,}785$ pour
+RK4~\cite{hairer1993}.
+
+\paragraph{Conséquence pour notre problème.} Notre système $U'=A(x)U$ n'a pas
+un $\lambda$ fixe, mais on peut raisonner «~localement~», en remplaçant
+$\lambda$ par les valeurs propres de $A(x)$ données en~\eqref{eq:valeurs-propres}.
+Pour $x>2$, la plus grande en valeur absolue est
+$\lambda_-(x)=-\bigl(x+\sqrt{x^2-4}\bigr)/2\approx-x$, qui grandit avec $x$.
+La condition $h\abs{\lambda_-(x)}\le\alpha$ finit donc toujours par être
+violée. Comme $\lambda_-$ est racine de $\lambda^2+x\lambda+1=0$, on a
+$x=-(\lambda_-+1/\lambda_-)$ ; en remplaçant $\lambda_-$ par $-\alpha/h$, on
+obtient l'abscisse à partir de laquelle le schéma devient instable :
 \begin{equation}
   x_c(h)=\frac{\alpha}{h}+\frac{h}{\alpha}.
   \label{eq:abscisse-critique}
 \end{equation}
-Au-delà de $x_c$, la composante associée à $\lambda_-$ (qui, dans la solution
-exacte, correspond à $y_1=e^{-x^2/2}$ et s'est éteinte depuis longtemps) est
-\emph{amplifiée} à chaque pas par un facteur $\abs{R}>1$ croissant : la
-solution numérique oscille et explose, alors que la solution exacte décroît
-doucement comme $1/x$. Pour $h=0{,}1$, on prévoit $x_c\approx20{,}05$ pour
-Euler et RK2 et $x_c\approx27{,}89$ pour RK4. Sur l'intervalle de
-comparaison $[0,2]$, en revanche, $h\abs\lambda\le 2h$ : aucune instabilité
-n'est possible pour $h<1$. Ce phénomène, appelé \emph{raideur}, est la
-principale limite des méthodes explicites ; on y remédie avec des méthodes
-implicites (Euler implicite, méthodes BDF) dont la région de stabilité
-contient tout le demi-plan gauche. La vérification expérimentale de cette
-prévision est présentée à la section~\ref{sec:stabilite-experimentale}.
+Pour $h=0{,}1$, on prévoit $x_c\approx20{,}05$ pour Euler et RK2, et
+$x_c\approx27{,}89$ pour RK4. Sur notre intervalle de comparaison $[0,2]$, au
+contraire, $h\abs\lambda\le2h$ : aucune instabilité n'est possible tant que
+$h<1$. La vérification expérimentale de cette prévision est présentée à la
+section~\ref{sec:stabilite-experimentale}.
 
 \section{Étude expérimentale de la convergence}
 \label{sec:convergence-experimentale}
@@ -393,7 +578,7 @@ généré, sans recopie manuelle.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\textwidth]{convergence.pdf}
+  \includegraphics[width=0.78\textwidth]{convergence.pdf}
   \caption{Erreur globale $E_\infty(h)$ en fonction du pas $h$ (échelle
     log-log), pour $h=2/2^k$, $k=1,\dots,14$, sur $[0,2]$. Les droites en
     pointillés ont pour pentes 1, 2 et 4.}
@@ -452,15 +637,13 @@ Pour tester la prévision~\eqref{eq:abscisse-critique}, on intègre le problème
 de référence sur l'intervalle étendu $[0,40]$, bien au-delà de l'intervalle de
 comparaison, avec $h=0{,}2$ et $h=0{,}1$. La solution exacte y décroît
 régulièrement de $1{,}38$ à $0{,}025$. Le tableau~\ref{tab:stabilite} compare
-l'abscisse critique théorique $x_c$, l'abscisse à laquelle l'erreur devrait
-dépasser~1 si toute l'erreur présente en $x_c$ portait sur le mode raide
-(produit des facteurs d'amplification $\abs{R(h\lambda_-(x_n))}$ au-delà de
-$x_c$), et l'abscisse observée où $\abs{\yex(x_n)-y_n}$ dépasse~1.
+l'abscisse critique théorique $x_c$ et l'abscisse observée où l'erreur
+$\abs{\yex(x_n)-y_n}$ dépasse~1.
 
 \begin{table}[H]
   \centering
   \caption{Apparition de l'instabilité sur $[0,40]$ : abscisse critique
-    $x_c=\alpha/h+h/\alpha$, abscisse d'explosion prévue et observée.}
+    $x_c=\alpha/h+h/\alpha$ et abscisse d'explosion observée.}
   \label{tab:stabilite}
   \small
   \input{resultats/tab_stabilite.tex}
@@ -468,7 +651,7 @@ $x_c$), et l'abscisse observée où $\abs{\yex(x_n)-y_n}$ dépasse~1.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\textwidth]{stabilite.pdf}
+  \includegraphics[width=0.78\textwidth]{stabilite.pdf}
   \caption{Erreur $\abs{\yex(x_n)-y_n}$ (échelle logarithmique) sur $[0,40]$
     pour Euler ($h=0{,}1$) et RK4 ($h=0{,}1$ et $h=0{,}2$). Les tirets
     verticaux marquent les abscisses critiques $x_c$.}
@@ -477,26 +660,21 @@ $x_c$), et l'abscisse observée où $\abs{\yex(x_n)-y_n}$ dépasse~1.
 
 La figure~\ref{fig:stabilite} montre le comportement prévu : tant que
 $x<x_c$, l'erreur reste petite et décroît même, car la solution elle-même
-s'amortit ; peu après $x_c$, elle se met à croître exponentiellement (droite
-de pente croissante en échelle logarithmique) jusqu'à dépasser $10^{6}$, alors
-que la solution exacte vaut moins de $0{,}05$. Dans tous les cas, l'explosion
-est postérieure à $x_c$, et diviser le pas par deux repousse l'instabilité
-d'un facteur proche de deux ($x_c$ passe de $14{,}0$ à $27{,}9$ pour RK4), comme
-l'indique~\eqref{eq:abscisse-critique}.
+s'amortit ; après $x_c$, elle se met à croître exponentiellement (droite
+montante en échelle logarithmique) jusqu'à dépasser $10^{6}$, alors que la
+solution exacte vaut moins de $0{,}05$. Dans tous les cas du
+tableau~\ref{tab:stabilite}, l'explosion est observée après $x_c$, et diviser
+le pas par deux repousse l'instabilité d'un facteur proche de deux ($x_c$ passe
+de $14{,}0$ à $27{,}9$ pour RK4), comme l'annonce~\eqref{eq:abscisse-critique}.
 
-Pour Heun et RK4, l'abscisse d'explosion prévue coïncide à $0{,}2$ près avec
-l'observation : l'analyse de stabilité «~à coefficient gelé~» suffit à
-expliquer quantitativement le phénomène. Pour Euler et le point milieu,
-l'explosion est observée plus tard que prévu ($31{,}2$ au lieu de $23{,}6$ pour
-Euler avec $h=0{,}1$). L'estimation suppose en effet que toute l'erreur en
-$x_c$ porte sur le mode raide ; or, pour ces méthodes moins précises, l'erreur
-en $x_c$ (de l'ordre de $10^{-3}$, visible comme un plateau sur la figure) est
-dominée par la composante \emph{lente}, accumulée depuis le début, tandis que
-la composante raide, seule amplifiée, est bien plus petite et met plus de pas à
-atteindre l'ordre de l'unité. L'estimation est alors une borne inférieure.
+L'erreur ne dépasse pas~1 dès $x_c$ : il faut un certain nombre de pas pour
+que la petite erreur présente en $x_c$ soit amplifiée jusqu'à cette valeur.
+Ce délai est plus long pour Euler ($x\approx31$ pour $h=0{,}1$) : juste
+après $x_c$, le facteur d'amplification n'est que très légèrement supérieur
+à~1, et la part de l'erreur qui est amplifiée est faible.
 
-En conclusion, la précision mesurée sur $[0,2]$ ne garantit rien sur un
-intervalle plus long : pour intégrer ce problème jusqu'à $x=X$ avec une
-méthode explicite, il faut un pas $h\lesssim\alpha/X$, quelle que soit la
-précision souhaitée. C'est la signature de la raideur, qui justifierait
-l'emploi de méthodes implicites pour des intégrations à très long terme.
+\begin{resume}
+La précision mesurée sur $[0,2]$ ne garantit rien sur un intervalle plus
+long : pour intégrer ce problème jusqu'à $x=X$ avec une méthode explicite, il
+faut un pas $h\lesssim\alpha/X$, quelle que soit la précision souhaitée.
+\end{resume}

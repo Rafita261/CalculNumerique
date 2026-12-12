@@ -1,0 +1,59 @@
+\chapter*{Introduction}
+\addcontentsline{toc}{chapter}{Introduction}
+\markboth{Introduction}{Introduction}
+
+Les équations différentielles décrivent l'évolution d'une grandeur à partir
+de sa variation : mouvement d'un mobile, charge d'un condensateur,
+température d'un objet, population d'une espèce. Celles du \emph{second ordre},
+qui font intervenir la dérivée seconde, sont particulièrement fréquentes car
+elles traduisent la loi fondamentale de la dynamique : l'accélération d'un
+système dépend de sa position et de sa vitesse.
+
+Au lycée et en début de licence, on apprend à résoudre les équations
+\emph{à coefficients constants}, comme $y''+3y'+2y=0$, grâce à l'équation
+caractéristique. Mais dès qu'un coefficient dépend de la variable, par exemple
+un frottement qui augmente avec le temps, cette méthode ne fonctionne plus, et
+il est rare de pouvoir écrire la solution avec des fonctions usuelles. C'est
+là qu'intervient le \emph{calcul numérique} : au lieu de chercher une formule,
+on programme un algorithme qui calcule des valeurs approchées de la solution
+en un grand nombre de points.
+
+\paragraph{Problématique.} Un programme produit toujours des nombres ; encore
+faut-il savoir s'ils sont justes. Comment construire des méthodes numériques
+pour une équation du second ordre, comment les programmer proprement, et
+surtout comment \emph{mesurer} leur précision et comprendre leurs limites ?
+
+\paragraph{Démarche.} Pour répondre à cette question, nous avons choisi une
+équation linéaire du second ordre à coefficient variable,
+\[
+  y''+x\,y'+y=0,\qquad y(0)=1,\quad y'(0)=1,
+\]
+qui présente l'avantage rare de posséder une solution exacte. Cette solution
+sert de « juge de paix » : toute méthode numérique peut lui être comparée, et
+son erreur mesurée exactement. Nous avons ensuite :
+\begin{enumerate}
+  \item établi la solution exacte par des méthodes analytiques et vérifié les
+        calculs par ordinateur ;
+  \item programmé quatre méthodes numériques classiques (Euler, deux variantes
+        de Runge--Kutta d'ordre 2 et Runge--Kutta d'ordre 4) en
+        \textbf{Python}, puis en \textbf{Scilab} pour un contrôle croisé ;
+  \item mesuré leur erreur, leur ordre de convergence et leur stabilité ;
+  \item développé un outil de simulation, avec une interface interactive, qui
+        régénère toutes les figures du rapport.
+\end{enumerate}
+
+\paragraph{Approche « informatique ».} En tant qu'étudiants en informatique,
+nous avons attaché une importance particulière à la qualité du logiciel : code
+organisé en modules, gestion explicite des erreurs d'entrée, plus d'une
+centaine de tests automatisés, et résultats entièrement reproductibles par
+quelques commandes. Les principaux codes sont reproduits dans le rapport, qui
+peut ainsi être lu sans consulter les fichiers sources.
+
+\paragraph{Plan.} Le chapitre~\ref{chap:generalites} rappelle les notions sur
+les équations du second ordre et fixe le problème étudié. Le
+chapitre~\ref{chap:analytique} en établit la solution exacte. Le
+chapitre~\ref{chap:numerique} présente les méthodes numériques, leur
+programmation et l'étude de leur précision et de leur stabilité. Le
+chapitre~\ref{chap:simulation} décrit l'outil de simulation et analyse les
+expériences réalisées. Une conclusion fait le bilan du travail, et les annexes
+rassemblent le code complet et les instructions de reproduction.

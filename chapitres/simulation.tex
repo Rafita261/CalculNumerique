@@ -44,7 +44,7 @@ Matplotlib~3.11~\cite{hunter2007}.
 
 Le module \texttt{simulation} s'utilise en ligne de commande, depuis la racine
 du dépôt, de trois façons :
-\begin{lstlisting}[language=bash]
+\begin{lstlisting}[style=console]
 # 1. Mode batch : regenere toutes les figures et tableaux du rapport
 PYTHONPATH=sources python -m edo.simulation batch
 
@@ -58,7 +58,7 @@ PYTHONPATH=sources python -m edo.simulation interactif
 \end{lstlisting}
 Le mode \texttt{comparer} affiche aussi un bilan numérique ; pour la
 commande ci-dessus, il donne :
-\begin{lstlisting}
+\begin{lstlisting}[style=sortie]
 Euler explicite      erreur max = 7.526e-02   y(xf) = 0.7957850869
 RK2 (point milieu)   erreur max = 3.407e-03   y(xf) = 0.7721015622
 RK4 classique        erreur max = 5.792e-07   y(xf) = 0.7753228974
@@ -74,7 +74,7 @@ nul.
 Toutes les expériences passent par la fonction \texttt{simuler}, qui valide les
 réglages, lance chaque méthode sur la même grille et conserve le problème de
 Cauchy pour pouvoir recalculer la référence exacte :
-\begin{lstlisting}[language=Python]
+\begin{lstlisting}[style=python]
 def simuler(liste_methodes, h, x0=0.0, xf=2.0, y0=1.0, v0=1.0):
     if not liste_methodes:
         raise ValueError("au moins une méthode doit être choisie")
@@ -107,7 +107,7 @@ initiales $y_0$, $v_0$. À chaque modification, la fonction de rappel relance
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.95\textwidth]{interface.png}
+  \includegraphics[width=0.85\textwidth]{interface.png}
   \caption{Interface interactive : solution exacte et approximations (haut),
     erreurs absolues en échelle logarithmique (milieu), curseurs de réglage
     (bas) et choix des méthodes (droite). Réglage affiché : $N=20$ pas sur
@@ -125,7 +125,7 @@ Deux choix de conception méritent d'être soulignés :
         d'interrompre le programme ; dès qu'un réglage valide est choisi, la
         simulation reprend normalement.
 \end{itemize}
-\begin{lstlisting}[language=Python]
+\begin{lstlisting}[style=python]
 def mettre_a_jour(self, ...):
     try:
         sim = simuler(liste, xf / n, 0.0, xf, y0, v0)
@@ -169,13 +169,13 @@ est recalculée en conséquence.
 
 \section{Comparaison des méthodes (E1)}
 
-Les figures~\ref{fig:comparaison-h02} et~\ref{fig:comparaison-h01} superposent
+La figure~\ref{fig:comparaison-h02} superpose
 la solution exacte et les quatre approximations, avec en dessous l'erreur
 absolue $\abs{\yex(x_n)-y_n}$ en chaque point de grille.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.8\textwidth]{comparaison_h02.pdf}
+  \includegraphics[width=0.66\textwidth]{comparaison_h02.pdf}
   \caption{E1 : solution exacte et approximations sur $[0,2]$ avec $h=0{,}2$
     ($N=10$ pas), $y(0)=y'(0)=1$. En bas, erreur absolue en échelle
     logarithmique.}
@@ -194,16 +194,10 @@ RK4. Les creux de la courbe d'erreur du point milieu (vers $x=0{,}8$) et de
 Heun (vers $x=1$) correspondent à des changements de signe de l'erreur, et non
 à une précision exceptionnelle.
 
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.8\textwidth]{comparaison_h01.pdf}
-  \caption{E1 : même comparaison avec $h=0{,}1$ ($N=20$ pas).}
-  \label{fig:comparaison-h01}
-\end{figure}
 
-Le tableau~\ref{tab:valeurs-h01}, produit par la même exécution que la
-figure~\ref{fig:comparaison-h01}, donne les valeurs numériques en quelques
-points. RK4 reproduit les six décimales affichées ; les méthodes d'ordre~2 en
+Avec $h=0{,}1$, le tableau~\ref{tab:valeurs-h01} donne les valeurs
+numériques en quelques points (la figure correspondante,
+\texttt{figures/comparaison\_h01.pdf}, est aussi générée). RK4 reproduit les six décimales affichées ; les méthodes d'ordre~2 en
 donnent deux à trois ; Euler, une seule.
 
 \begin{table}[H]
@@ -220,7 +214,7 @@ donnent deux à trois ; Euler, une seule.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth]{effet_pas_euler.pdf}
+  \includegraphics[width=0.9\textwidth]{effet_pas_euler.pdf}
   \caption{E2 : méthode d'Euler sur $[0,2]$ pour $h\in\{0{,}5;\,0{,}25;\,0{,}1;\,0{,}05\}$ :
     solutions (gauche) et erreur absolue (droite).}
   \label{fig:effet-pas-euler}
@@ -228,7 +222,7 @@ donnent deux à trois ; Euler, une seule.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth]{effet_pas_rk4.pdf}
+  \includegraphics[width=0.9\textwidth]{effet_pas_rk4.pdf}
   \caption{E2 : méthode RK4 sur $[0,2]$, mêmes pas qu'à la
     figure~\ref{fig:effet-pas-euler}.}
   \label{fig:effet-pas-rk4}

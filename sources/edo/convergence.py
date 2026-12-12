@@ -31,14 +31,6 @@ PAS_FIGURE = tuple(2.0 / 2**k for k in range(1, 15))
 METHODES = ("euler", "rk2", "heun", "rk4")
 #: Demi-largeur réelle de la région de stabilité absolue (|R(z)| <= 1, z <= 0).
 ALPHA = {"euler": 2.0, "rk2": 2.0, "heun": 2.0, "rk4": 2.785293563405282}
-#: Polynômes de stabilité R(z).
-STABILITE = {
-    "euler": lambda z: 1 + z,
-    "rk2": lambda z: 1 + z + z**2 / 2,
-    "heun": lambda z: 1 + z + z**2 / 2,
-    "rk4": lambda z: 1 + z + z**2 / 2 + z**3 / 6 + z**4 / 24,
-}
-
 RACINE = Path(__file__).resolve().parents[2]
 
 
@@ -104,7 +96,6 @@ class Stabilite:
     methode: str
     h: float
     x_critique: float
-    x_prevu: float  # si toute l'erreur en x_c portait sur le mode raide
     x_explosion: float  # premier x où |e_n| > 1 (nan si jamais)
     x: np.ndarray
     erreur: np.ndarray
@@ -116,16 +107,9 @@ def experience_stabilite(methode: str, h: float, xf: float = 40.0) -> Stabilite:
         sol = methodes.resoudre(methode, h, xf=xf)
         err = np.abs(sol.y - analytique.solution_exacte(sol.x))
     xc = abscisse_critique(methode, h)
-    ic = int(np.searchsorted(sol.x, xc))
-    x_prevu = float("nan")
-    if ic < len(sol.x) and np.isfinite(err[ic]) and err[ic] > 0:
-        gain = np.cumsum(np.log(np.abs(STABILITE[methode](h * lambda_moins(sol.x[ic:])))))
-        j = np.flatnonzero(gain > -np.log(err[ic]))
-        if j.size:
-            x_prevu = float(sol.x[min(ic + j[0] + 1, len(sol.x) - 1)])
     au_dessus = np.flatnonzero(~(err <= 1.0))
     x_expl = float(sol.x[au_dessus[0]]) if au_dessus.size else float("nan")
-    return Stabilite(methode, h, xc, x_prevu, x_expl, sol.x, err)
+    return Stabilite(methode, h, xc, x_expl, sol.x, err)
 
 
 # --------------------------------------------------------------------------
@@ -182,15 +166,15 @@ def tableau_convergence(resultats: dict[str, list[Erreurs]]) -> str:
 
 def tableau_stabilite(experiences: list[Stabilite]) -> str:
     lignes = [
-        "\\begin{tabular}{llcccc}",
+        "\\begin{tabular}{llccc}",
         "\\toprule",
-        "Méthode & $h$ & $\\alpha$ & $x_c$ (théorie) & $x$ prévu & $x$ observé ($\\abs{e_n}>1$) \\\\",
+        "Méthode & $h$ & $\\alpha$ & $x_c$ (théorie) & $x$ observé ($\\abs{e_n}>1$) \\\\",
         "\\midrule",
     ]
     for s in experiences:
         lignes.append(" & ".join([
             methodes.NOMS[s.methode], f"{s.h:g}".replace(".", "{,}"), _decimal(ALPHA[s.methode], 3),
-            _decimal(s.x_critique), _decimal(s.x_prevu, 1), _decimal(s.x_explosion, 1),
+            _decimal(s.x_critique), _decimal(s.x_explosion, 1),
         ]) + " \\\\")
     lignes += ["\\bottomrule", "\\end{tabular}", ""]
     return "\n".join(lignes)
