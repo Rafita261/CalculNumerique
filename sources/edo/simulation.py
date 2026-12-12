@@ -27,11 +27,12 @@ from pathlib import Path
 import numpy as np
 
 from . import analytique, methodes, modele
+from . import formatage as fmt
 
 RACINE = Path(__file__).resolve().parents[2]
 
-COULEURS = {"euler": "#c0392b", "rk2": "#2471a3", "heun": "#7d3c98", "rk4": "#1e8449"}
-TRAITS = {"euler": "o-", "rk2": "s-", "heun": "^-", "rk4": "D-"}
+COULEURS = fmt.COULEURS
+TRAITS = {m: f"{marqueur}-" for m, marqueur in fmt.MARQUEURS.items()}
 
 
 def _matplotlib(interactif: bool = False):
@@ -80,6 +81,7 @@ def simuler(liste_methodes, h: float, x0: float = modele.X0, xf: float = modele.
         raise ValueError("au moins une méthode doit être choisie")
     pb = modele.ProblemeCauchy(x0=x0, y0=y0, v0=v0, xf=xf)
     sim = Simulation(pb, h)
+    analytique.constantes(x0, y0, v0)  # la référence exacte doit être calculable
     for m in liste_methodes:
         sim.solutions[m] = methodes.resoudre(m, h, x0, xf, y0, v0)
     return sim
@@ -181,15 +183,6 @@ def figure_sensibilite(h: float = 0.1, xf: float = 6.0, methode: str = "rk4"):
 # Tableaux
 # --------------------------------------------------------------------------
 
-def _num(v: float, f: str = ".6f") -> str:
-    return f"{v:{f}}".replace(".", "{,}").replace("-", "$-$")
-
-
-def _sci(v: float) -> str:
-    m, e = f"{v:.2e}".split("e")
-    return f"${m.replace('.', '{,}')}\\times10^{{{int(e)}}}$"
-
-
 def tableau_valeurs(sim: Simulation, points=(0.5, 1.0, 1.5, 2.0)) -> str:
     ms = list(sim.solutions)
     lignes = ["\\begin{tabular}{c" + "c" * (len(ms) + 1) + "}", "\\toprule",
@@ -198,10 +191,10 @@ def tableau_valeurs(sim: Simulation, points=(0.5, 1.0, 1.5, 2.0)) -> str:
         i = int(np.argmin(np.abs(sim.x - p)))
         if abs(sim.x[i] - p) > 1e-9:
             raise ValueError(f"le point {p} n'est pas sur la grille")
-        lignes.append(" & ".join([_num(p, ".1f"), _num(float(sim.exacte()[i]))]
-                                 + [_num(sim.solutions[m].y[i]) for m in ms]) + " \\\\")
+        lignes.append(" & ".join([fmt.nombre(p, ".1f"), fmt.nombre(float(sim.exacte()[i]))]
+                                 + [fmt.nombre(sim.solutions[m].y[i]) for m in ms]) + " \\\\")
     lignes.append("\\midrule")
-    lignes.append("$\\max_n\\abs{e_n}$ & -- & " + " & ".join(_sci(sim.erreur(m).max()) for m in ms) + " \\\\")
+    lignes.append("$\\max_n\\abs{e_n}$ & -- & " + " & ".join(fmt.scientifique(sim.erreur(m).max()) for m in ms) + " \\\\")
     lignes += ["\\bottomrule", "\\end{tabular}", ""]
     return "\n".join(lignes)
 
@@ -213,8 +206,8 @@ def tableau_effet_du_pas(sims_par_methode: dict[str, list[Simulation]]) -> str:
               "$h$ & $N$ & " + " & ".join(methodes.NOMS[m] for m in ms) + " \\\\", "\\midrule"]
     for i, h in enumerate(pas):
         n = len(sims_par_methode[ms[0]][i].x) - 1
-        lignes.append(" & ".join([_num(h, "g"), str(n)]
-                                 + [_sci(sims_par_methode[m][i].erreur(m)[-1]) for m in ms]) + " \\\\")
+        lignes.append(" & ".join([fmt.nombre(h, "g"), str(n)]
+                                 + [fmt.scientifique(sims_par_methode[m][i].erreur(m)[-1]) for m in ms]) + " \\\\")
     lignes += ["\\bottomrule", "\\end{tabular}", ""]
     return "\n".join(lignes)
 
@@ -223,7 +216,7 @@ def tableau_sensibilite(lignes) -> str:
     out = ["\\begin{tabular}{ccccc}", "\\toprule",
            "$y_0$ & $v_0$ & $B=v_0+x_0y_0$ & $\\yex(6)$ & $\\max_n\\abs{e_n}$ (RK4) \\\\", "\\midrule"]
     for y0, v0, b, y6, e in lignes:
-        out.append(" & ".join([_num(y0, "g"), _num(v0, "g"), _num(b, "g"), (_num(y6, ".5f") if abs(y6) >= 1e-3 else _sci(y6)), _sci(e)]) + " \\\\")
+        out.append(" & ".join([fmt.nombre(y0, "g"), fmt.nombre(v0, "g"), fmt.nombre(b, "g"), (fmt.nombre(y6, ".5f") if abs(y6) >= 1e-3 else fmt.scientifique(y6)), fmt.scientifique(e)]) + " \\\\")
     out += ["\\bottomrule", "\\end{tabular}", ""]
     return "\n".join(out)
 

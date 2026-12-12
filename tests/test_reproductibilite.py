@@ -1,5 +1,13 @@
-"""Cohérence entre le code et les résultats versionnés cités dans le rapport (issue #8)."""
+"""Cohérence entre le code et les résultats versionnés cités dans le rapport (issue #8).
 
+Les tableaux LaTeX (quelques chiffres significatifs) sont comparés tels quels ;
+le CSV, qui contient les valeurs à pleine précision, est comparé avec une
+tolérance relative de 1e-9 pour ne pas dépendre du dernier bit des
+bibliothèques. Les versions exactes sont fixées dans requirements.txt.
+"""
+
+import csv
+import math
 import re
 import subprocess
 import sys
@@ -18,20 +26,35 @@ RACINE = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def regeneres(tmp_path_factory):
+    """Régénère les sorties avec les vrais générateurs (comme make resultats)."""
     dossier = tmp_path_factory.mktemp("depot")
     simulation.generer(dossier)
-    tableau = convergence.etude_convergence(convergence.PAS_TABLEAU)
-    (dossier / "resultats" / "tab_convergence.tex").write_text(convergence.tableau_convergence(tableau))
-    convergence.ecrire_csv(tableau, dossier / "resultats" / "convergence.csv")
-    exp = [convergence.experience_stabilite(m, h) for h in (0.2, 0.1) for m in convergence.METHODES]
-    (dossier / "resultats" / "tab_stabilite.tex").write_text(convergence.tableau_stabilite(exp))
+    convergence.main(["--racine", str(dossier)])
     return dossier / "resultats"
 
 
-@pytest.mark.parametrize("nom", ["tab_convergence.tex", "tab_stabilite.tex", "convergence.csv",
+@pytest.mark.parametrize("nom", ["tab_convergence.tex", "tab_stabilite.tex",
                                  "tab_valeurs_h01.tex", "tab_effet_pas.tex", "tab_sensibilite.tex"])
-def test_resultats_versionnes_a_jour(regeneres, nom):
-    assert (regeneres / nom).read_text() == (RACINE / "resultats" / nom).read_text(encoding="utf-8")
+def test_tableaux_versionnes_a_jour(regeneres, nom):
+    attendu = (RACINE / "resultats" / nom).read_text(encoding="utf-8")
+    assert (regeneres / nom).read_text(encoding="utf-8") == attendu
+
+
+def _lire_csv(chemin):
+    with open(chemin, encoding="utf-8", newline="") as f:
+        return list(csv.reader(f))
+
+
+def test_csv_versionne_a_jour(regeneres):
+    obtenu, attendu = _lire_csv(regeneres / "convergence.csv"), _lire_csv(RACINE / "resultats/convergence.csv")
+    assert len(obtenu) == len(attendu) and obtenu[0] == attendu[0]
+    for ligne_o, ligne_a in zip(obtenu[1:], attendu[1:]):
+        assert ligne_o[:3] == ligne_a[:3]  # méthode, h, nombre de pas
+        for o, a in zip(ligne_o[3:], ligne_a[3:]):
+            if a == "":
+                assert o == ""
+            else:
+                assert math.isclose(float(o), float(a), rel_tol=1e-9), (ligne_a, o, a)
 
 
 def test_sortie_symbolique_a_jour():

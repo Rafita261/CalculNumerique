@@ -61,9 +61,15 @@ def constantes(x0: float = modele.X0, y0: float = modele.Y0, v0: float = modele.
     l'usage à |x0| <~ 37 en double précision.
     """
     b = v0 + x0 * y0
-    a = (y0 - b * float(y2(x0))) / float(y1(x0))
-    if not (np.isfinite(a) and np.isfinite(b)):
-        raise ValueError(f"constantes non représentables pour x0={x0}")
+    base = float(y1(x0))  # exp(-x0^2/2) vaut 0.0 en flottant dès |x0| > ~38.6
+    if not (np.isfinite(b) and np.isfinite(base) and base > 0.0):
+        raise ValueError(
+            f"solution exacte non représentable en double précision pour x0={x0} "
+            "(il faut |x0| <= 37 environ)"
+        )
+    a = (y0 - b * float(y2(x0))) / base
+    if not np.isfinite(a):
+        raise ValueError(f"solution exacte non représentable en double précision pour x0={x0}")
     return a, b
 
 

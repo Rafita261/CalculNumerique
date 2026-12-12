@@ -18,8 +18,8 @@ y'' + x y' + y = 0,   y(0) = 1,   y'(0) = 1,   x ∈ [0, 2]
 
 | Outil | Version testée | Usage |
 |---|---|---|
-| Python | 3.13 (≥ 3.10) | calculs, tests, figures |
-| NumPy, SciPy, SymPy, Matplotlib, pytest | voir `requirements.txt` | |
+| Python | 3.13 (≥ 3.12) | calculs, tests, figures |
+| NumPy, SciPy, SymPy, Matplotlib, pytest | versions exactes dans `requirements.txt` | |
 | TeX Live (pdflatex, bibtex, latexmk) | 2024 | rapport |
 | Scilab | 2024.1 | facultatif : vérification croisée |
 
@@ -36,7 +36,7 @@ pip install -r requirements.txt
 Depuis la racine du dépôt, environnement Python activé :
 
 ```bash
-make tout        # = make tests resultats rapport
+make tout        # = make resultats, puis make tests, puis make rapport
 ```
 
 | Commande | Effet |
