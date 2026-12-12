@@ -15,3 +15,52 @@ Script \texttt{sources/scilab/edo.sce}, dont la sortie est donnée au
 code~\ref{code:scilab-sortie}.
 
 \lstinputlisting[style=scilab,numbers=left,caption={Script \texttt{edo.sce}.}]{sources/scilab/edo.sce}
+
+\chapter{Reproduction des résultats}
+\label{annexe:reproduction}
+
+Tous les résultats du rapport se reproduisent depuis la racine du dépôt, sans
+chemin absolu ni réglage caché. Outils testés : Python~3.13 avec les
+bibliothèques de \texttt{requirements.txt}, TeX Live~2024 (\texttt{latexmk}),
+et, facultativement, Scilab~2024.1.
+
+\begin{lstlisting}[style=console]
+$ python3 -m venv .venv && source .venv/bin/activate
+$ pip install -r requirements.txt
+$ make tout          # tests, puis figures et tableaux, puis rapport PDF
+\end{lstlisting}
+
+\begin{table}[H]
+  \centering
+  \caption{Cibles du \texttt{Makefile}.}
+  \label{tab:makefile}
+  \begin{tabular}{lp{10cm}}
+    \toprule
+    \entete Commande & Effet \\
+    \midrule
+    \texttt{make tests} & exécute les tests automatisés (\texttt{pytest}) \\
+    \texttt{make resultats} & régénère les figures (\texttt{figures/}) et les
+      tableaux et sorties (\texttt{resultats/}) \\
+    \texttt{make rapport} & compile \texttt{main.tex} (\texttt{latexmk} enchaîne
+      pdflatex et bibtex) \\
+    \texttt{make scilab} & réexécute le script Scilab (facultatif) \\
+    \texttt{make clean} & supprime les fichiers auxiliaires de LaTeX \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Correspondance entre les commandes et les éléments du rapport :
+\begin{itemize}
+  \item \texttt{python -m edo.convergence} : tableaux~\ref{tab:convergence}
+        et~\ref{tab:stabilite}, figures~\ref{fig:convergence}
+        et~\ref{fig:stabilite}, fichier \texttt{resultats/convergence.csv} ;
+  \item \texttt{python -m edo.simulation batch} : figures et tableaux du
+        chapitre~\ref{chap:simulation} ;
+  \item \texttt{python sources/verifications/verif\_symbolique.py} :
+        sortie du code~\ref{code:sympy} ;
+  \item \texttt{scilab-cli -nb -nwni -f sources/scilab/edo.sce} :
+        code~\ref{code:scilab-sortie}.
+\end{itemize}
+Les figures et tableaux générés sont versionnés dans le dépôt, de sorte que le
+rapport compile même sans Python ; ils sont néanmoins tous régénérables par
+les commandes ci-dessus.

@@ -242,7 +242,7 @@ def generer(racine: Path = RACINE) -> list[Path]:
 
     def enregistrer(fig, nom):
         chemin = fig_dir / nom
-        fig.savefig(chemin)
+        fig.savefig(chemin, metadata={"CreationDate": None} if chemin.suffix == ".pdf" else None)
         plt.close(fig)
         ecrits.append(chemin)
 
