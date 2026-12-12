@@ -1,6 +1,6 @@
-# Résolution des équations différentielles du second ordre
+# Résolution d'une équation différentielle du second ordre
 
-Projet de Calcul numérique — Licence 3 Informatique, ENI Fianarantsoa (2025–2026).
+Rapport de projet Calcul Numérique — Licence 3 Informatique, ENI Fianarantsoa (2025–2026).
 
 Étude du problème de Cauchy
 
