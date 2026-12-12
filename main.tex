@@ -11,27 +11,39 @@
 \begin{titlepage}
     \centering
 
-    {\Large UNIVERSITÉ DE FIANARANTSOA\par}
-    \vspace{0.3cm}
-    {\large École Nationale d'Informatique\par}
-    \vspace{0.3cm}
-    {\large Licence 3 -- Informatique\par}
+    % Logos : Université de Fianarantsoa (haut gauche), ENI (haut droite)
+    \noindent
+    \begin{minipage}[c]{0.17\textwidth}
+        \raggedright
+        \includegraphics[height=2.7cm,keepaspectratio]{figures/logo-universite-fianarantsoa.jpg}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{0.62\textwidth}
+        \centering
+        {\Large UNIVERSITÉ DE FIANARANTSOA\par}
+        \vspace{0.3cm}
+        {\large École Nationale d'Informatique\par}
+        \vspace{0.3cm}
+        {\large Licence 3 -- Informatique\par}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{0.17\textwidth}
+        \raggedleft
+        \includegraphics[height=2.7cm,keepaspectratio]{figures/logo-eni.png}
+    \end{minipage}
 
     \vspace{1.5cm}
 
-    % Décommenter si le logo existe
-    % \includegraphics[width=3cm]{figures/logo.png}
-
     \vfill
 
-    {\large CALCUL NUMÉRIQUE\par}
+    {\large\bfseries\color{orange} Rapport de projet Calcul Numérique\par}
 
     \vspace{0.5cm}
-    \rule{\textwidth}{1pt}
+    {\color{orange}\rule{\textwidth}{1.5pt}}
     \vspace{0.5cm}
 
-    {\Huge\bfseries
-    Résolution des équations différentielles
+    {\Huge\bfseries\color{bleu}
+    Résolution d'une équation différentielle
     du second ordre\par}
 
     \vspace{0.5cm}
@@ -41,7 +53,7 @@
     et simulation interactive\par}
 
     \vspace{0.5cm}
-    \rule{\textwidth}{1pt}
+    {\color{orange}\rule{\textwidth}{1.5pt}}
 
     \vfill
 
@@ -72,6 +84,7 @@
 \tableofcontents
 \listoffigures
 \listoftables
+\lstlistoflistings
 
 \clearpage
 \pagenumbering{arabic}
@@ -86,12 +99,15 @@
 \input{chapitres/resolution_numerique}
 \input{chapitres/simulation}
 \input{chapitres/conclusion}
+\input{chapitres/annexes}
 
 % ============================
 % BIBLIOGRAPHIE
 % ============================
 
 \bibliographystyle{plain}
+\clearpage
+\addcontentsline{toc}{chapter}{Bibliographie}
 \bibliography{bibliographie}
 
 \end{document}

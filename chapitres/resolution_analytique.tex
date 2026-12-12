@@ -1,0 +1,358 @@
+\chapter{Résolution analytique}
+\label{chap:analytique}
+
+Ce chapitre établit la solution exacte du problème~\eqref{eq:probleme}.
+Faute d'équation caractéristique (le coefficient $p(x)=x$ est variable), nous
+suivons la démarche classique pour les équations linéaires à coefficients
+variables~\cite{boyce2017} : trouver une première solution, en déduire une
+seconde par réduction d'ordre, former la solution générale, puis imposer les
+conditions initiales. Deux vérifications indépendantes (intégrale première et
+série entière) puis un contrôle symbolique automatisé complètent le
+raisonnement. La formule obtenue est celle qu'utilise le programme de
+comparaison (\texttt{sources/edo/analytique.py}).
+
+\section{Recherche d'une première solution}
+
+Cherchons une solution de la forme $y_1(x)=e^{\varphi(x)}$, forme naturelle
+lorsqu'un coefficient est un polynôme. On a $y_1'=\varphi'y_1$ et
+$y_1''=(\varphi''+\varphi'^2)y_1$, d'où
+\[
+  y_1''+xy_1'+y_1 = \bigl(\varphi''+\varphi'^2+x\varphi'+1\bigr)y_1 .
+\]
+Le choix $\varphi'=-x$ annule simultanément $\varphi'^2+x\varphi'=x^2-x^2=0$
+et $\varphi''+1=-1+1=0$. Avec $\varphi(x)=-x^2/2$ on obtient donc la solution
+\begin{equation}
+  y_1(x)=e^{-x^2/2}.
+  \label{eq:y1}
+\end{equation}
+\paragraph{Vérification directe.} $y_1'=-x\,e^{-x^2/2}$ et
+$y_1''=(x^2-1)e^{-x^2/2}$, donc
+\[
+  y_1''+xy_1'+y_1=\bigl[(x^2-1)-x^2+1\bigr]e^{-x^2/2}=0 .
+\]
+On notera que $y_1(0)=1$ et $y_1'(0)=0$ : $y_1$ résout le problème avec
+vitesse initiale nulle, mais pas le nôtre, où $y'(0)=1$. Une seconde solution
+est indispensable.
+
+\section{Seconde solution par réduction d'ordre}
+
+\subsection{Principe}
+
+La méthode de réduction d'ordre (due à d'Alembert) consiste à chercher la
+seconde solution sous la forme $y=w(x)\,y_1(x)$, où $w$ est une fonction
+inconnue. Comme $y_1$ ne s'annule pas sur $\R$, cette écriture n'est pas
+restrictive. On calcule
+\[
+  y'=w'y_1+wy_1', \qquad y''=w''y_1+2w'y_1'+wy_1'' .
+\]
+En reportant dans l'équation,
+\[
+  y''+xy'+y = w''y_1 + w'\bigl(2y_1'+xy_1\bigr)
+  + w\underbrace{\bigl(y_1''+xy_1'+y_1\bigr)}_{=0} .
+\]
+Le terme en $w$ disparaît précisément parce que $y_1$ est solution : c'est
+tout l'intérêt de la méthode. Avec $y_1'=-xy_1$, on obtient
+$2y_1'+xy_1=-2xy_1+xy_1=-xy_1$, et donc, après division par $y_1\neq0$,
+\begin{equation}
+  w''-x\,w'=0 .
+  \label{eq:reduction}
+\end{equation}
+
+\subsection{Résolution de l'équation réduite}
+
+L'équation~\eqref{eq:reduction} est une équation du \emph{premier} ordre en
+$z=w'$ : $z'=xz$, à variables séparables. Ses solutions sont
+$z(x)=C\,e^{x^2/2}$, $C\in\R$. En intégrant une seconde fois depuis $0$,
+\[
+  w(x)=C\int_0^x e^{t^2/2}\dd t + K, \qquad (C,K)\in\R^2 .
+\]
+La constante $K$ redonne un multiple de $y_1$ ; en choisissant $C=1$ et $K=0$,
+on obtient la seconde solution
+\begin{equation}
+  y_2(x)=e^{-x^2/2}\int_0^x e^{t^2/2}\dd t .
+  \label{eq:y2}
+\end{equation}
+
+\subsection{Expression à l'aide de fonctions spéciales}
+
+L'intégrale $\int_0^x e^{t^2/2}\dd t$ ne s'exprime pas à l'aide des fonctions
+usuelles (polynômes, exponentielles, logarithmes\ldots). Elle s'exprime au moyen de fonctions spéciales
+répertoriées~\cite{abramowitz1964,dlmf}. Le changement de variable
+$t=\sqrt2\,s$ donne
+\[
+  \int_0^x e^{t^2/2}\dd t=\sqrt2\int_0^{x/\sqrt2}e^{s^2}\dd s .
+\]
+\begin{itemize}
+  \item Avec la \emph{fonction d'erreur imaginaire}
+        $\erfi(z)=\frac{2}{\sqrt\pi}\int_0^z e^{s^2}\dd s$ :
+        \[
+          y_2(x)=\sqrt{\frac{\pi}{2}}\;e^{-x^2/2}\,\erfi\!\left(\frac{x}{\sqrt2}\right).
+        \]
+  \item Avec la \emph{fonction de Dawson}
+        $D(z)=e^{-z^2}\int_0^z e^{s^2}\dd s$~\cite[§7.2]{dlmf} :
+        \begin{equation}
+          y_2(x)=\sqrt2\;D\!\left(\frac{x}{\sqrt2}\right).
+          \label{eq:y2-dawson}
+        \end{equation}
+\end{itemize}
+Ces deux écritures sont mathématiquement équivalentes mais \emph{pas
+numériquement}. La première multiplie $e^{-x^2/2}$, qui tend très vite vers
+$0$, par $\erfi(x/\sqrt2)$, qui croît comme $e^{x^2/2}$ : pour $x\gtrsim 38$,
+$\erfi$ dépasse la plus grande valeur représentable en double précision et le
+produit vaut $\infty\times0$, soit \texttt{NaN}. La fonction de Dawson
+regroupe ces deux facteurs et reste bornée ($\abs{D}\le 0{,}5411$) ; elle est
+disponible dans SciPy sous le nom \texttt{scipy.special.dawsn}. C'est donc la
+forme~\eqref{eq:y2-dawson} qui est implémentée.
+
+\paragraph{Vérification directe de $y_2$.}
+Posons $J(x)=\int_0^x e^{t^2/2}\dd t$, de sorte que $J'=e^{x^2/2}$ et
+$y_2=e^{-x^2/2}J$. Alors
+\begin{align*}
+  y_2' &= -x\,y_2 + e^{-x^2/2}e^{x^2/2} = 1-x\,y_2,\\
+  y_2''&= -y_2 - x\,y_2' ,
+\end{align*}
+ce qui s'écrit exactement $y_2''+xy_2'+y_2=0$. On retiendra la relation
+$y_2'=1-xy_2$, qui fournit $y_2(0)=0$ et $y_2'(0)=1$.
+
+\section{Solution générale}
+
+\subsection{Indépendance des solutions : wronskien}
+
+\begin{proposition}
+Les fonctions $y_1$ et $y_2$ forment une base de l'espace des solutions sur
+$\R$, et leur wronskien vaut $W(y_1,y_2)(x)=e^{-x^2/2}$.
+\end{proposition}
+\begin{proof}
+Avec $y_1'=-xy_1$ et $y_2'=1-xy_2$,
+\[
+  W = y_1y_2'-y_1'y_2 = y_1(1-xy_2)+xy_1y_2 = y_1 = e^{-x^2/2} > 0 .
+\]
+Le wronskien ne s'annule pas, donc $(y_1,y_2)$ est une base
+(théorème~\ref{thm:structure}). On retrouve aussi la formule
+d'Abel~\eqref{eq:abel} : $W(0)=1$ et $\exp\bigl(-\int_0^x t\dd t\bigr)=e^{-x^2/2}$.
+\end{proof}
+
+\subsection{Expression de la solution générale}
+
+Toute solution de $y''+xy'+y=0$ s'écrit donc, de manière unique,
+\begin{equation}
+  y(x)=A\,e^{-x^2/2}+B\,e^{-x^2/2}\int_0^x e^{t^2/2}\dd t
+      =A\,y_1(x)+B\,y_2(x),\qquad (A,B)\in\R^2,
+  \label{eq:solution-generale}
+\end{equation}
+et sa dérivée vaut
+\begin{equation}
+  y'(x) = -xA\,y_1 + B(1-xy_2) = B - x\,y(x) .
+  \label{eq:derivee-generale}
+\end{equation}
+
+\section{Solution du problème de Cauchy}
+
+\subsection{Détermination des constantes}
+
+On impose les conditions initiales de~\eqref{eq:probleme} à la solution
+générale~\eqref{eq:solution-generale}. Puisque $y_1(0)=1$, $y_2(0)=0$,
+$y_1'(0)=0$ et $y_2'(0)=1$, le système linéaire en $(A,B)$
+\[
+  \begin{pmatrix} y_1(0) & y_2(0)\\ y_1'(0) & y_2'(0)\end{pmatrix}
+  \begin{pmatrix} A\\ B\end{pmatrix}
+  = \begin{pmatrix} 1 & 0\\ 0 & 1\end{pmatrix}
+    \begin{pmatrix} A\\ B\end{pmatrix}
+  = \begin{pmatrix} y_0\\ v_0\end{pmatrix}
+  = \begin{pmatrix} 1\\ 1\end{pmatrix}
+\]
+a pour unique solution $A=1$, $B=1$. Le déterminant de ce système est
+précisément $W(0)=1\neq0$.
+
+\begin{theoreme}[Solution exacte de référence]
+\label{thm:solution-exacte}
+L'unique solution du problème~\eqref{eq:probleme} est
+\begin{equation}
+  \boxed{\;
+  \yex(x)=e^{-x^2/2}\left(1+\int_0^x e^{t^2/2}\dd t\right)
+         =e^{-x^2/2}+\sqrt2\,D\!\left(\frac{x}{\sqrt2}\right),\;}
+  \label{eq:solution-exacte}
+\end{equation}
+et sa dérivée est donnée par
+\begin{equation}
+  \yex'(x)=1-x\,\yex(x).
+  \label{eq:derivee-exacte}
+\end{equation}
+\end{theoreme}
+
+\paragraph{Vérification des conditions initiales.}
+$\yex(0)=e^0\,(1+0)=1$ et $\yex'(0)=1-0\times1=1$.
+
+\subsection{Cas de conditions initiales quelconques}
+
+Pour les expériences supplémentaires du chapitre~\ref{chap:simulation}, on
+a besoin de la solution vérifiant $y(x_0)=y_0$, $y'(x_0)=v_0$ en un point
+$x_0$ quelconque. D'après~\eqref{eq:derivee-generale}, $B=y'(x_0)+x_0y(x_0)$ ;
+puis $A$ se déduit de $y(x_0)=y_0$ :
+\begin{equation}
+  B=v_0+x_0y_0, \qquad A=\bigl(y_0-B\,y_2(x_0)\bigr)\,e^{x_0^2/2}.
+  \label{eq:constantes-generales}
+\end{equation}
+Le facteur $e^{x_0^2/2}$ limite l'usage de cette formule à
+$\abs{x_0}\lesssim 37$ en double précision, ce qui couvre largement nos
+besoins. Les fonctions \texttt{constantes}, \texttt{solution\_exacte} et
+\texttt{derivee\_exacte} du module \texttt{analytique} implémentent
+exactement~\eqref{eq:solution-exacte}, \eqref{eq:derivee-exacte}
+et~\eqref{eq:constantes-generales}.
+
+\section{Vérifications indépendantes}
+
+\subsection{Une intégrale première}
+
+L'équation possède une structure remarquable : comme
+$(y'+xy)'=y''+xy'+y$, elle s'écrit
+\[
+  \frac{\mathrm d}{\mathrm dx}\bigl(y'+xy\bigr)=0 .
+\]
+La quantité $y'+xy$ est donc constante le long de toute solution ; pour le
+problème~\eqref{eq:probleme}, elle vaut $y'(0)+0\cdot y(0)=1$. On est ramené à
+l'équation linéaire du premier ordre $y'+xy=1$, que la méthode de variation de
+la constante résout : avec le facteur intégrant $e^{x^2/2}$,
+\[
+  \bigl(e^{x^2/2}y\bigr)'=e^{x^2/2}
+  \quad\Longrightarrow\quad
+  e^{x^2/2}y(x)-y(0)=\int_0^x e^{t^2/2}\dd t,
+\]
+ce qui redonne exactement~\eqref{eq:solution-exacte} par une voie distincte.
+Cette intégrale première justifie aussi la relation~\eqref{eq:derivee-exacte}
+et l'interprétation de $B$ dans~\eqref{eq:constantes-generales}.
+
+\subsection{Développement en série entière}
+
+Cherchons $y(x)=\sum_{n\ge0}a_nx^n$. En reportant dans l'équation et en
+identifiant le coefficient de $x^n$,
+\[
+  (n+2)(n+1)a_{n+2}+n\,a_n+a_n=0
+  \quad\Longrightarrow\quad
+  a_{n+2}=-\frac{a_n}{n+2},\qquad n\ge0,
+\]
+avec $a_0=y(0)=1$ et $a_1=y'(0)=1$. On en déduit
+\[
+  a_{2k}=\frac{(-1)^k}{2^k\,k!},\qquad
+  a_{2k+1}=\frac{(-1)^k}{1\cdot3\cdot5\cdots(2k+1)}=\frac{(-1)^k\,2^k\,k!}{(2k+1)!}.
+\]
+La partie paire est la série de $e^{-x^2/2}=y_1$ ; la partie impaire est donc
+celle de $y_2$. Les premiers termes,
+\begin{equation}
+  \yex(x)=1+x-\frac{x^2}{2}-\frac{x^3}{3}+\frac{x^4}{8}+\frac{x^5}{15}
+  -\frac{x^6}{48}-\frac{x^7}{105}+O(x^8),
+  \label{eq:serie}
+\end{equation}
+coïncident avec le développement de Taylor de~\eqref{eq:solution-exacte}. Le
+rayon de convergence est infini (critère de d'Alembert :
+$\abs{a_{n+2}/a_n}=1/(n+2)\to0$). Le test
+\texttt{test\_serie\_entiere\_\allowbreak coincide\_avec\_la\_solution} vérifie que la
+somme des 40 premiers termes coïncide avec la formule~\eqref{eq:solution-exacte}
+à $10^{-12}$ près (en relatif) sur $[0;1{,}5]$.
+
+\subsection{Contrôle symbolique avec Python}
+
+Pour éliminer toute erreur de calcul (signe, constante), les calculs à la
+main ont été refaits par le logiciel de calcul formel SymPy~\cite{meurer2017}
+(version~1.14). Le script complet, \texttt{sources/verifications/verif\_symbolique.py},
+est reproduit ci-dessous.
+
+\lstinputlisting[style=python,caption={Vérification symbolique de la solution exacte (SymPy).},label={code:sympy}]{sources/verifications/verif_symbolique.py}
+
+Son exécution (\texttt{python sources/verifications/verif\_symbolique.py})
+produit la sortie suivante, enregistrée automatiquement dans
+\texttt{resultats/verif\_symbolique.txt} :
+
+\lstinputlisting[style=sortie]{resultats/verif_symbolique.txt}
+
+Tous les résidus valent $0$, le wronskien vaut $e^{-x^2/2}$, les constantes
+sont $A=B=1$ et le développement en série coïncide avec~\eqref{eq:serie}.
+SymPy écrit $y_2$ avec la fonction $\erfi$, ce qui est bien la forme
+équivalente donnée plus haut. La dernière ligne confirme que $(1+x)e^{-x^2/2}$
+n'est pas solution.
+
+\paragraph{Tests automatisés.} Les mêmes vérifications, et d'autres, sont
+exécutées à chaque lancement de la suite de tests
+(\texttt{tests/test\_analytique.py}) : la formule numérique (fonction de Dawson
+de SciPy~\cite{virtanen2020}) est comparée à l'expression symbolique évaluée
+avec 30 chiffres significatifs (écart relatif inférieur à $10^{-14}$ sur
+$[0,2]$), pour des conditions initiales quelconques, et, à titre de contrôle
+secondaire, à un solveur de bibliothèque très précis.
+
+\paragraph{Implémentation.} La formule~\eqref{eq:solution-exacte} se traduit
+en quelques lignes ; la fonction de Dawson est fournie par
+\texttt{scipy.special.dawsn} en Python et par \texttt{dawson} en Scilab.
+\begin{lstlisting}[style=python]
+import numpy as np
+from scipy.special import dawsn
+
+def solution_exacte(x):
+    """y(x) = exp(-x^2/2) + sqrt(2) D(x/sqrt(2)),  y(0) = y'(0) = 1."""
+    x = np.asarray(x, dtype=float)
+    return np.exp(-x**2 / 2) + np.sqrt(2) * dawsn(x / np.sqrt(2))
+
+def derivee_exacte(x):
+    """y'(x) = 1 - x y(x)  (intégrale première)."""
+    return 1.0 - x * solution_exacte(x)
+\end{lstlisting}
+
+\section{Propriétés de la solution}
+
+Le tableau~\ref{tab:valeurs-exactes} donne quelques valeurs de $\yex$ et de
+$\yex'$ calculées par~\eqref{eq:solution-exacte}
+et~\eqref{eq:derivee-exacte}. Elles servent de référence au
+chapitre~\ref{chap:numerique}.
+
+\begin{table}[H]
+  \centering
+  \caption{Valeurs de la solution exacte et de sa dérivée sur $[0,2]$.}
+  \label{tab:valeurs-exactes}
+  \begin{tabular}{ccc}
+    \toprule
+    $x$ & $\yex(x)$ & $\yex'(x)$ \\
+    \midrule
+    0{,}00 & 1{,}000\,000\,000 & \phantom{$-$}1{,}000\,000\,000 \\
+    0{,}25 & 1{,}214\,089\,428 & \phantom{$-$}0{,}696\,477\,643 \\
+    0{,}50 & 1{,}342\,841\,185 & \phantom{$-$}0{,}328\,579\,407 \\
+    0{,}75 & 1{,}378\,839\,200 & $-$0{,}034\,129\,400 \\
+    1{,}00 & 1{,}331\,309\,119 & $-$0{,}331\,309\,119 \\
+    1{,}25 & 1{,}221\,715\,223 & $-$0{,}527\,144\,029 \\
+    1{,}50 & 1{,}076\,788\,677 & $-$0{,}615\,183\,016 \\
+    1{,}75 & 0{,}921\,682\,186 & $-$0{,}612\,943\,825 \\
+    2{,}00 & 0{,}775\,323\,358 & $-$0{,}550\,646\,716 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Maximum.} D'après~\eqref{eq:derivee-exacte}, $\yex'(x)=0$ si et
+seulement si $x\,\yex(x)=1$. La résolution numérique de cette équation
+(méthode de Brent) donne $x^\star\approx0{,}725\,023$ et
+$\yex(x^\star)\approx1{,}379\,267$ : la solution croît jusqu'à ce point puis
+décroît.
+
+\paragraph{Comportement asymptotique.} La fonction de Dawson vérifie
+$D(z)\sim 1/(2z)$ quand $z\to+\infty$~\cite[§7.12]{dlmf}. Comme
+$e^{-x^2/2}$ devient négligeable, on obtient
+\[
+  \yex(x)\sim\sqrt2\cdot\frac{1}{2x/\sqrt2}=\frac1x
+  \qquad (x\to+\infty).
+\]
+Par exemple $\yex(10)\approx0{,}10103$ et $\yex(40)\approx0{,}025016$. La
+solution tend vers $0$ lentement, alors qu'une perturbation selon la
+solution $y_1=e^{-x^2/2}$ s'amortit extrêmement vite : c'est la manifestation,
+sur la solution exacte, du caractère raide du problème pour $x$ grand évoqué
+à propos des valeurs propres~\eqref{eq:valeurs-propres}.
+
+\section{Limites de l'approche analytique}
+
+La démarche suivie a abouti parce que l'équation possède une solution
+évidente $y_1=e^{-x^2/2}$ ; la réduction d'ordre exige toujours de connaître
+une première solution, ce qui est exceptionnel pour une équation à
+coefficients variables quelconque. Même ici, la seconde solution n'est pas
+élémentaire : son évaluation repose sur une fonction spéciale dont il faut
+choisir une implémentation numériquement stable (fonction de Dawson plutôt que
+$\erfi$). Pour un coefficient $p$ ou $q$ un peu plus compliqué, ou pour une
+équation non linéaire, aucune formule close n'est en général disponible : les
+méthodes numériques du chapitre suivant deviennent alors le seul outil. La
+solution exacte~\eqref{eq:solution-exacte} est précieuse précisément parce
+qu'elle permet de \emph{mesurer} l'erreur de ces méthodes.

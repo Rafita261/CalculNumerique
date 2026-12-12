@@ -1,0 +1,56 @@
+\chapter*{Conclusion}
+\addcontentsline{toc}{chapter}{Conclusion}
+\markboth{Conclusion}{Conclusion}
+
+Ce projet avait pour objectif de résoudre une équation différentielle
+linéaire du second ordre à coefficient variable, $y''+xy'+y=0$ avec
+$y(0)=y'(0)=1$, de façon analytique puis numérique, et de comparer les deux
+approches.
+
+\paragraph{Résolution analytique.} Partant de la solution évidente
+$e^{-x^2/2}$, la réduction d'ordre a fourni une seconde solution, puis la
+solution exacte
+\[
+  \yex(x)=e^{-x^2/2}\Bigl(1+\int_0^x e^{t^2/2}\dd t\Bigr)
+         =e^{-x^2/2}+\sqrt2\,D\bigl(x/\sqrt2\bigr),
+\]
+confirmée par deux autres méthodes (intégrale première et série entière) et
+par le calcul formel. Ce travail nous a aussi permis de détecter que la
+fonction $(1+x)e^{-x^2/2}$, d'abord envisagée comme référence, n'était pas
+solution : vérifier avant de calculer s'est révélé indispensable.
+
+\paragraph{Résolution numérique.} Les méthodes d'Euler, du point milieu, de
+Heun et de Runge--Kutta d'ordre 4 ont été programmées en Python et en Scilab,
+avec des résultats identiques dans les deux langages. Les mesures confirment
+la théorie : ordres observés $1{,}01$, $2{,}00$ et $4{,}01$. Pour $h=0{,}1$
+sur $[0,2]$, l'erreur passe de $7{,}5\times10^{-2}$ (Euler) à
+$5{,}8\times10^{-7}$ (RK4), et, à précision égale, RK4 est de très loin la
+méthode la moins coûteuse. Nous avons aussi observé deux limites : les erreurs
+d'arrondi, qui empêchent de descendre sous $10^{-14}$ environ, et
+l'instabilité des méthodes explicites sur un long intervalle, apparaissant à
+l'abscisse $x_c=\alpha/h+h/\alpha$ prévue par l'analyse.
+
+\paragraph{Simulation.} L'outil développé permet de comparer les méthodes de
+manière interactive ou de régénérer en une commande toutes les figures et
+tous les tableaux du rapport. Les expériences ont montré l'effet du pas et
+celui des conditions initiales : le comportement à long terme ne dépend que
+de la quantité $y'+xy$, conservée le long des solutions.
+
+\paragraph{Limites.} Notre étude porte sur une seule équation, choisie
+précisément parce qu'elle a une solution exacte ; pour la plupart des
+équations à coefficients variables, une telle référence n'existe pas et
+l'erreur doit être estimée autrement (par exemple en comparant les résultats
+obtenus avec $h$ et $h/2$). Par ailleurs, nous n'avons utilisé que des pas
+constants et des méthodes explicites.
+
+\paragraph{Perspectives.} Plusieurs prolongements sont possibles : méthodes
+à pas adaptatif, qui choisissent automatiquement $h$ en fonction de l'erreur
+estimée ; méthode d'Euler implicite, qui ne souffre pas de l'instabilité
+observée sur les longs intervalles ; application à des équations non
+linéaires, comme celle du pendule.
+
+\paragraph{Apports.} Sur le plan personnel, ce projet nous a montré que le
+calcul numérique est un domaine où mathématiques et informatique se
+complètent : l'analyse dit ce qu'il faut programmer et ce qu'on doit
+observer, et la programmation (tests, reproductibilité, comparaison de deux
+langages) permet de vérifier que ce qu'on observe est juste.

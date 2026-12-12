@@ -1,0 +1,15 @@
+Valeur exacte y(2) = 0.7753233578
+euler  h=0.1  y(2) = 0.7957850869   erreur max = 7.526e-02
+rk2    h=0.1  y(2) = 0.7721015622   erreur max = 3.407e-03
+rk4    h=0.1  y(2) = 0.7753228974   erreur max = 5.792e-07
+
+h        Euler        RK2          RK4         
+0.20000  1.620e-01    1.374e-02    1.024e-05   
+0.10000  7.526e-02    3.407e-03    5.792e-07   
+0.05000  3.623e-02    8.503e-04    3.439e-08   
+0.02500  1.777e-02    2.122e-04    2.094e-09   
+0.01250  8.800e-03    5.300e-05    1.291e-10   
+0.00625  4.379e-03    1.324e-05    8.020e-12   
+ordres observés (dernier raffinement) : Euler 1.01  RK2 2.00  RK4 4.01
+
+ode() : écart max avec la solution exacte = 3.50e-07
