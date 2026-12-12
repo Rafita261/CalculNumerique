@@ -123,3 +123,10 @@ def test_rk2_et_rk4_plus_precis_qu_euler():
     err = {m: abs(methodes.resoudre(m, 0.05).y[-1] - exact) for m in TOUTES}
     assert err["rk4"] < err["rk2"] < err["euler"]
     assert err["heun"] < err["euler"]
+
+
+@pytest.mark.parametrize("x0,xf,h", [(0.0, 2.0, 1e-320), (-1e308, 1e308, 1.0), (0.0, 2.0, 1e-8)])
+def test_grille_non_representable_refusee(x0, xf, h):
+    # Valeurs finies mais extrêmes : ValueError explicite, pas OverflowError.
+    with pytest.raises(ValueError, match="non représentable|trop de pas"):
+        methodes.grille(x0, xf, h)

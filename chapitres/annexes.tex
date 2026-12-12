@@ -21,13 +21,13 @@ code~\ref{code:scilab-sortie}.
 
 Tous les résultats du rapport se reproduisent depuis la racine du dépôt, sans
 chemin absolu ni réglage caché. Outils testés : Python~3.13 avec les
-bibliothèques de \texttt{requirements.txt}, TeX Live~2024 (\texttt{latexmk}),
+bibliothèques aux versions fixées dans \texttt{requirements.txt}, TeX Live~2024 (\texttt{latexmk}),
 et, facultativement, Scilab~2024.1.
 
 \begin{lstlisting}[style=console]
 $ python3 -m venv .venv && source .venv/bin/activate
 $ pip install -r requirements.txt
-$ make tout          # tests, puis figures et tableaux, puis rapport PDF
+$ make tout          # figures et tableaux, puis tests, puis rapport PDF
 \end{lstlisting}
 
 \begin{table}[H]

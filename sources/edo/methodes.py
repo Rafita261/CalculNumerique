@@ -24,6 +24,8 @@ ChampVecteurs = Callable[[float, np.ndarray], np.ndarray]
 
 #: Tolérance relative pour décider si un pas divise exactement l'intervalle.
 TOLERANCE_GRILLE = 1e-9
+#: Nombre maximal de pas d'une grille (limite la mémoire et le temps de calcul).
+N_MAX = 10_000_000
 
 
 def pas_euler(f: ChampVecteurs, x: float, u: np.ndarray, h: float) -> np.ndarray:
@@ -98,6 +100,10 @@ def grille(x0: float, xf: float, h: float) -> np.ndarray:
     if not h > 0:
         raise ValueError(f"le pas doit être strictement positif (reçu h={h})")
     longueur = xf - x0
+    if not (np.isfinite(longueur) and np.isfinite(longueur / h)):
+        raise ValueError(f"grille non représentable : intervalle [{x0}, {xf}] trop grand ou pas h={h} trop petit")
+    if longueur / h > N_MAX + 0.5:
+        raise ValueError(f"trop de pas : {longueur / h:.3g} pas demandés (maximum {N_MAX})")
     n = int(round(longueur / h))
     if n < 1 or abs(n * h - longueur) > TOLERANCE_GRILLE * longueur:
         raise ValueError(

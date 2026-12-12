@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from . import analytique, methodes, modele
+from . import formatage as fmt
 
 #: Pas du tableau de convergence : 0.2 / 2^k, qui divisent tous [0, 2].
 PAS_TABLEAU = tuple(0.2 / 2**k for k in range(6))
@@ -116,20 +117,6 @@ def experience_stabilite(methode: str, h: float, xf: float = 40.0) -> Stabilite:
 # Sorties : CSV, tableaux LaTeX, figures
 # --------------------------------------------------------------------------
 
-def _nombre(v: float, chiffres: int = 2) -> str:
-    """Notation scientifique LaTeX à virgule décimale."""
-    if not np.isfinite(v):
-        return "--"
-    m, e = f"{v:.{chiffres}e}".split("e")
-    return f"${m.replace('.', '{,}')}\\times10^{{{int(e)}}}$"
-
-
-def _decimal(v: float, chiffres: int = 2) -> str:
-    if not np.isfinite(v):
-        return "--"
-    return f"{v:.{chiffres}f}".replace(".", "{,}")
-
-
 def ecrire_csv(resultats: dict[str, list[Erreurs]], chemin: Path) -> None:
     chemin.parent.mkdir(parents=True, exist_ok=True)
     with open(chemin, "w", newline="") as f:
@@ -157,8 +144,8 @@ def tableau_convergence(resultats: dict[str, list[Erreurs]]) -> str:
     for i, h in enumerate(e.h for e in resultats[ms[0]]):
         cellules = [f"{h:g}".replace(".", "{,}")]
         for m in ms:
-            cellules.append(_nombre(resultats[m][i].linf_y))
-            cellules.append("--" if i == 0 else _decimal(ordres[m][i - 1]))
+            cellules.append(fmt.scientifique(resultats[m][i].linf_y))
+            cellules.append("--" if i == 0 else fmt.decimal(ordres[m][i - 1]))
         lignes.append(" & ".join(cellules) + " \\\\")
     lignes += ["\\bottomrule", "\\end{tabular}", ""]
     return "\n".join(lignes)
@@ -173,19 +160,11 @@ def tableau_stabilite(experiences: list[Stabilite]) -> str:
     ]
     for s in experiences:
         lignes.append(" & ".join([
-            methodes.NOMS[s.methode], f"{s.h:g}".replace(".", "{,}"), _decimal(ALPHA[s.methode], 3),
-            _decimal(s.x_critique), _decimal(s.x_explosion, 1),
+            methodes.NOMS[s.methode], f"{s.h:g}".replace(".", "{,}"), fmt.decimal(ALPHA[s.methode], 3),
+            fmt.decimal(s.x_critique), fmt.decimal(s.x_explosion, 1),
         ]) + " \\\\")
     lignes += ["\\bottomrule", "\\end{tabular}", ""]
     return "\n".join(lignes)
-
-
-STYLES = {
-    "euler": dict(color="#c0392b", marker="o"),
-    "rk2": dict(color="#2471a3", marker="s"),
-    "heun": dict(color="#7d3c98", marker="^"),
-    "rk4": dict(color="#1e8449", marker="D"),
-}
 
 
 def figure_convergence(resultats: dict[str, list[Erreurs]], chemin: Path) -> None:
@@ -199,7 +178,7 @@ def figure_convergence(resultats: dict[str, list[Erreurs]], chemin: Path) -> Non
         hs = np.array([e.h for e in liste])
         es = np.array([e.linf_y for e in liste])
         ax.loglog(hs, es, label=f"{methodes.NOMS[m]} (ordre {methodes.ordre_theorique(m)})",
-                  markersize=4, linewidth=1.2, **STYLES[m])
+                  markersize=4, linewidth=1.2, color=fmt.COULEURS[m], marker=fmt.MARQUEURS[m])
     # Droites de référence h^p, placées sous les courbes correspondantes.
     for p, c, h_min in ((1, 0.25, 1e-4), (2, 0.08, 1e-4), (4, 1.2e-3, 2e-3)):
         href = np.array([h_min, 0.5])

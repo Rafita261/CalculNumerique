@@ -95,3 +95,10 @@ def test_comparaison_avec_un_solveur_independant(x0, y0, v0, xf):
 def test_comportement_asymptotique():
     xs = np.array([20.0, 50.0, 100.0])
     np.testing.assert_allclose(xs * analytique.solution_exacte(xs), 1.0, rtol=5e-3)
+
+
+@pytest.mark.parametrize("x0", [40.0, -50.0])
+def test_constantes_non_representables(x0):
+    # exp(-x0^2/2) vaut 0.0 en double précision : ValueError, pas ZeroDivisionError.
+    with pytest.raises(ValueError, match="non représentable"):
+        analytique.constantes(x0, 1.0, 1.0)

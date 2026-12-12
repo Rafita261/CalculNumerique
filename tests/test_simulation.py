@@ -85,3 +85,10 @@ def test_ligne_de_commande(tmp_path, capsys):
     assert "RK4" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         simulation.main(["comparer", "--h", "-1"])
+
+
+@pytest.mark.parametrize("args", [["--x0", "40", "--xf", "42"], ["--h", "1e-320"]])
+def test_ligne_de_commande_valeurs_extremes(args):
+    # Réglage extrême : message d'erreur argparse (SystemExit), jamais une trace Python.
+    with pytest.raises(SystemExit):
+        simulation.main(["comparer", *args])
