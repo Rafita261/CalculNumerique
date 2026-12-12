@@ -10,3 +10,6 @@
 *.bbl
 *.blg
 main.pdf
+__pycache__/
+*.pyc
+.pytest_cache/

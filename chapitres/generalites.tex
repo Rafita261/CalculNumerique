@@ -1,0 +1,278 @@
+\chapter{Généralités et cadrage du problème}
+\label{chap:generalites}
+
+Ce chapitre rappelle les notions de base sur les équations différentielles
+ordinaires (EDO) du second ordre, puis fixe sans ambiguïté le problème de
+Cauchy étudié dans tout le rapport : équation, conditions initiales, domaine et
+conventions. Ces données sont partagées par la résolution analytique
+(chapitre~\ref{chap:analytique}), les méthodes numériques
+(chapitre~\ref{chap:numerique}) et les simulations
+(chapitre~\ref{chap:simulation}) ; elles sont aussi codées une seule fois dans
+le module \texttt{sources/edo/modele.py}.
+
+\section{Équations différentielles du second ordre}
+
+\begin{definition}
+Soit $I\subset\R$ un intervalle et $F : I\times\R^3\to\R$. Une
+\emph{équation différentielle ordinaire du second ordre} est une relation
+$F\bigl(x, y(x), y'(x), y''(x)\bigr)=0$ liant une fonction inconnue
+$y : I\to\R$, deux fois dérivable, à ses deux premières dérivées. Elle est
+dite \emph{résolue} lorsqu'elle s'écrit $y''=f(x,y,y')$.
+\end{definition}
+
+L'ordre est celui de la dérivée la plus élevée qui apparaît. Les EDO du second
+ordre sont omniprésentes en physique, car la loi fondamentale de la dynamique
+relie l'accélération (dérivée seconde de la position) aux forces : oscillateurs
+mécaniques ou électriques, propagation de la chaleur en régime stationnaire,
+équations de Schrödinger stationnaires, etc.~\cite{boyce2017,demailly2016}.
+
+\subsection{Équations linéaires}
+
+\begin{definition}
+Une EDO du second ordre est \emph{linéaire} si elle s'écrit
+\begin{equation}
+  a(x)\,y''(x) + b(x)\,y'(x) + c(x)\,y(x) = g(x), \qquad x\in I,
+  \label{eq:lineaire-generale}
+\end{equation}
+où $a,b,c,g$ sont des fonctions continues sur $I$. Elle est \emph{homogène} si
+$g\equiv 0$. Les fonctions $a,b,c$ sont les \emph{coefficients} ; on parle de
+coefficients \emph{constants} s'ils ne dépendent pas de $x$, et de coefficients
+\emph{variables} sinon.
+\end{definition}
+
+Sur un intervalle où $a$ ne s'annule pas, on divise par $a$ pour obtenir la
+forme normalisée
+\begin{equation}
+  y'' + p(x)\,y' + q(x)\,y = r(x),
+  \qquad p=\frac{b}{a},\quad q=\frac{c}{a},\quad r=\frac{g}{a}.
+  \label{eq:forme-normalisee}
+\end{equation}
+Les points où $a$ s'annule sont des \emph{points singuliers} et demandent une
+analyse spécifique (méthode de Frobenius, par exemple) ; ils sont exclus de
+notre étude.
+
+Lorsque les coefficients sont constants, l'équation homogène se résout par
+l'équation caractéristique $ar^2+br+c=0$ et les solutions sont des
+combinaisons d'exponentielles (éventuellement complexes). Avec des coefficients
+variables, cette méthode ne s'applique plus : il n'existe pas de procédé
+général donnant les solutions en termes de fonctions élémentaires. On recourt
+alors à des solutions particulières devinées, à la réduction d'ordre, aux
+séries entières, à des fonctions spéciales, ou à l'approximation numérique.
+C'est précisément ce qui motive le présent projet.
+
+\subsection{Structure de l'ensemble des solutions}
+
+La linéarité a une conséquence fondamentale : si $y_1$ et $y_2$ sont solutions
+de l'équation homogène, toute combinaison $\alpha y_1+\beta y_2$ l'est aussi.
+
+\begin{theoreme}[Structure des solutions]
+\label{thm:structure}
+Si $p$ et $q$ sont continues sur $I$, l'ensemble des solutions de
+$y''+p y'+q y=0$ sur $I$ est un espace vectoriel réel de dimension~2. Deux
+solutions $y_1,y_2$ en forment une base si et seulement si leur
+\emph{wronskien}
+\[
+  W(y_1,y_2)(x) = \begin{vmatrix} y_1(x) & y_2(x)\\ y_1'(x) & y_2'(x)\end{vmatrix}
+  = y_1(x)y_2'(x)-y_1'(x)y_2(x)
+\]
+ne s'annule pas sur $I$.
+\end{theoreme}
+
+Le wronskien vérifie de plus la \emph{formule d'Abel}
+\begin{equation}
+  W(x) = W(x_0)\exp\left(-\int_{x_0}^{x} p(t)\dd t\right),
+  \label{eq:abel}
+\end{equation}
+ce qui montre qu'il est soit identiquement nul, soit jamais nul. On obtient
+cette formule en dérivant $W$ :
+$W' = y_1y_2''-y_1''y_2 = y_1(-py_2'-qy_2)-(-py_1'-qy_1)y_2 = -pW$.
+
+\section{Problème de Cauchy, existence et unicité}
+
+\begin{definition}
+Un \emph{problème de Cauchy} (ou problème à valeurs initiales) pour une EDO du
+second ordre consiste à chercher une solution $y$ vérifiant, en un point
+$x_0\in I$, les deux conditions
+\[
+  y(x_0)=y_0, \qquad y'(x_0)=v_0 .
+\]
+\end{definition}
+
+Deux conditions sont nécessaires, car l'espace des solutions de l'équation
+homogène est de dimension~2. Le résultat central est le théorème de
+Cauchy--Lipschitz~\cite{demailly2016,hairer1993}, que l'on énonce dans le cas
+linéaire.
+
+\begin{theoreme}[Cauchy--Lipschitz linéaire]
+\label{thm:cauchy-lipschitz}
+Si $p$, $q$ et $r$ sont continues sur un intervalle $I$, alors pour tout
+$x_0\in I$ et tout $(y_0,v_0)\in\R^2$, le problème
+\[
+  y''+p(x)y'+q(x)y=r(x), \qquad y(x_0)=y_0,\quad y'(x_0)=v_0
+\]
+admet une unique solution définie sur \emph{tout} l'intervalle $I$.
+\end{theoreme}
+
+L'énoncé linéaire est plus fort que la version générale : il n'y a pas
+d'explosion en temps fini et la solution est globale. La démonstration passe
+par l'écriture sous forme de système du premier ordre, détaillée ci-dessous,
+dont le second membre est globalement lipschitzien en la variable d'état sur
+tout segment de $I$.
+
+\subsection{Réduction à un système du premier ordre}
+\label{sec:systeme}
+
+En posant $u_1=y$ et $u_2=y'$, l'équation résolue $y''=f(x,y,y')$ équivaut au
+système
+\begin{equation}
+  \begin{cases}
+    u_1' = u_2,\\
+    u_2' = f(x,u_1,u_2),
+  \end{cases}
+  \qquad u_1(x_0)=y_0,\quad u_2(x_0)=v_0,
+  \label{eq:systeme-general}
+\end{equation}
+que l'on note $U'=F(x,U)$ avec $U=(u_1,u_2)^\top$. C'est cette forme que les
+méthodes numériques du chapitre~\ref{chap:numerique} manipulent : elles sont
+conçues pour les systèmes du premier ordre et s'appliquent alors composante par
+composante, le vecteur $U$ étant avancé d'un seul bloc.
+
+Dans le cas linéaire homogène, $F(x,U)=A(x)U$ avec
+\[
+  A(x)=\begin{pmatrix} 0 & 1\\ -q(x) & -p(x)\end{pmatrix},
+\]
+et $\norme{F(x,U)-F(x,V)}\le \norme{A(x)}\,\norme{U-V}$ : la constante de
+Lipschitz sur un segment $[a,b]\subset I$ est $L=\max_{[a,b]}\norme{A(x)}$,
+finie par continuité des coefficients.
+
+\section{Le modèle retenu}
+\label{sec:modele}
+
+\subsection{Énoncé}
+
+Nous étudions dans tout le rapport le problème de Cauchy
+\begin{equation}
+  \boxed{\;
+  y''(x) + x\,y'(x) + y(x) = 0,
+  \qquad y(0)=1,\qquad y'(0)=1. \;}
+  \label{eq:probleme}
+\end{equation}
+Avec les notations de \eqref{eq:forme-normalisee}, on a $p(x)=x$, $q(x)=1$ et
+$r(x)=0$. Le tableau~\ref{tab:caracteristiques} résume ses caractéristiques.
+
+\begin{table}[H]
+  \centering
+  \caption{Caractéristiques du problème de Cauchy étudié.}
+  \label{tab:caracteristiques}
+  \begin{tabular}{ll}
+    \toprule
+    Propriété & Valeur \\
+    \midrule
+    Ordre & 2 \\
+    Linéarité & linéaire, homogène \\
+    Coefficients & $p(x)=x$ (variable), $q(x)=1$ \\
+    Point initial & $x_0=0$ \\
+    Conditions initiales & $y_0=y(0)=1$, $v_0=y'(0)=1$ \\
+    Domaine d'existence & $\R$ tout entier \\
+    Intervalle de comparaison & $I=[0,2]$ \\
+    Variables & $x$ et $y$ sans dimension \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Existence, unicité et domaine}
+
+Les coefficients $p(x)=x$ et $q(x)=1$ sont des polynômes, donc continus sur
+$\R$ ; le coefficient de $y''$ vaut $1$ et ne s'annule jamais, de sorte que
+l'équation ne possède aucun point singulier. Le
+théorème~\ref{thm:cauchy-lipschitz} garantit donc l'existence et l'unicité
+d'une solution de \eqref{eq:probleme} définie sur $\R$ entier. En particulier,
+elle est définie et de classe $C^\infty$ sur l'intervalle de comparaison
+$I=[0,2]$, ce qui rend les comparaisons numériques légitimes.
+
+La formule d'Abel~\eqref{eq:abel} donne ici, pour deux solutions quelconques,
+$W(x)=W(0)\,e^{-x^2/2}$ : le wronskien décroît très vite mais ne s'annule
+jamais, propriété que nous retrouverons au chapitre~\ref{chap:analytique}.
+
+\subsection{Système du premier ordre associé}
+
+La réduction de la section~\ref{sec:systeme} donne
+\begin{equation}
+  \begin{cases}
+    u_1' = u_2,\\
+    u_2' = -x\,u_2 - u_1,
+  \end{cases}
+  \qquad u_1(0)=1,\quad u_2(0)=1,
+  \label{eq:systeme}
+\end{equation}
+c'est-à-dire $U'=A(x)U$ avec
+$A(x)=\begin{pmatrix}0&1\\-1&-x\end{pmatrix}$. Les valeurs propres de $A(x)$
+sont
+\begin{equation}
+  \lambda_\pm(x)=\frac{-x\pm\sqrt{x^2-4}}{2}.
+  \label{eq:valeurs-propres}
+\end{equation}
+Pour $0\le x<2$ elles sont complexes conjuguées, de partie réelle $-x/2$ :
+le système se comporte localement comme un oscillateur faiblement amorti. Pour
+$x>2$ elles sont réelles et négatives, avec $\lambda_-(x)\approx -x$ pour $x$
+grand : l'amortissement devient de plus en plus fort. Cette remarque sera
+décisive pour l'étude de la stabilité des schémas explicites
+(section~\ref{sec:stabilite}).
+
+\subsection{Interprétation}
+
+Interprétons $x$ comme un temps et $y$ comme la position d'un mobile de masse
+unité. L'équation~\eqref{eq:probleme} décrit alors un oscillateur harmonique
+de pulsation propre $\omega_0=1$, soumis à un frottement visqueux $-x\,y'$ dont
+le coefficient croît linéairement avec le temps. Le mobile part de la position
+$1$ avec une vitesse $1$ ; il monte d'abord, puis le frottement de plus en plus
+fort empêche toute oscillation durable et la solution tend vers $0$. Puisque
+$x$ et $y$ sont ici des grandeurs sans dimension, aucune unité n'est attachée
+aux figures et tableaux du rapport.
+
+\subsection{Justification du choix}
+
+Ce modèle réunit les critères fixés pour le projet :
+\begin{itemize}
+  \item il est \textbf{linéaire, du second ordre, à coefficient variable}
+        ($p(x)=x$), ce qui exclut la méthode de l'équation caractéristique ;
+  \item il admet une \textbf{solution exacte} exploitable (chapitre
+        \ref{chap:analytique}), exprimée à l'aide de la fonction de Dawson ;
+        on peut donc mesurer exactement l'erreur des méthodes numériques ;
+  \item les conditions initiales $y(0)=1$, $y'(0)=1$ sont \textbf{non
+        triviales} : elles mobilisent les deux solutions de base ;
+  \item il présente un comportement riche : régime oscillant amorti pour
+        $x<2$, régime raide pour $x$ grand, ce qui permet d'aborder à la fois
+        la \textbf{précision} et la \textbf{stabilité} des schémas.
+\end{itemize}
+
+\begin{remarque}[Correction de la référence initialement envisagée]
+Lors de la préparation du projet, la fonction $(1+x)e^{-x^2/2}$ avait été
+proposée comme solution de \eqref{eq:probleme}. Elle vérifie bien les deux
+conditions initiales, mais un calcul direct donne
+$y'=(1-x-x^2)e^{-x^2/2}$, $y''=(x^3+x^2-3x-1)e^{-x^2/2}$ et
+\[
+  y''+xy'+y = \bigl[(x^3+x^2-3x-1)+(x-x^2-x^3)+(1+x)\bigr]e^{-x^2/2}
+  = -x\,e^{-x^2/2}\neq 0 .
+\]
+Cette fonction \emph{n'est donc pas solution} ; elle est écartée et remplacée
+par la solution exacte établie au chapitre~\ref{chap:analytique}. Ce contrôle
+est automatisé dans \texttt{tests/test\_modele.py}.
+\end{remarque}
+
+\subsection{Conventions communes}
+
+Toutes les expériences du rapport utilisent, sauf mention explicite du
+contraire, les conventions suivantes :
+\begin{itemize}
+  \item problème~\eqref{eq:probleme} avec $x_0=0$, $y_0=1$, $v_0=1$ ;
+  \item intervalle de comparaison $I=[0,2]$, parcouru dans le sens croissant ;
+  \item grilles uniformes $x_n=x_0+nh$, $n=0,\dots,N$, avec un pas $h>0$
+        tel que $N=(x_f-x_0)/h$ soit entier ;
+  \item $y_n\approx y(x_n)$ et $v_n\approx y'(x_n)$ désignent les
+        approximations numériques, $\yex$ la solution exacte.
+\end{itemize}
+Les expériences qui modifient l'intervalle ou les conditions initiales
+(chapitre~\ref{chap:simulation}) sont signalées comme des expériences
+supplémentaires ; leur référence exacte est alors recalculée par la formule
+générale du chapitre~\ref{chap:analytique}.
