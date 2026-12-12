@@ -63,7 +63,15 @@
 \renewcommand{\headrulewidth}{0.4pt}
 \fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\color{bleu}\thepage}\renewcommand{\headrulewidth}{0pt}}
 
-\captionsetup{font=small,labelfont={bf,color=bleu}}
+% Légendes : « Figure 1 : ... » (en bas), « Tableau 1 : ... » (en haut),
+% numérotation continue sur tout le rapport
+\captionsetup{font=small,labelfont={bf,color=bleu},labelsep=colon}
+\captionsetup[figure]{position=bottom}
+\captionsetup[table]{position=top}
+\counterwithout{figure}{chapter}
+\counterwithout{table}{chapter}
+\addto\captionsfrench{\renewcommand{\tablename}{Tableau}%
+  \renewcommand{\listtablename}{Liste des tableaux}}
 
 % Tableaux : en-tête légèrement coloré
 \newcommand{\entete}{\rowcolor{bleuclair}}
@@ -151,4 +159,5 @@
   basicstyle=\ttfamily\footnotesize,rulecolor=\color{vert!50},
   title={\color{vert}\bfseries\ttfamily Sortie}}
 \renewcommand{\lstlistingname}{Code}
+\lstset{numberbychapter=false}
 \renewcommand{\lstlistlistingname}{Liste des codes}

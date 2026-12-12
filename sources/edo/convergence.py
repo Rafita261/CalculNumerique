@@ -217,7 +217,7 @@ def figure_convergence(resultats: dict[str, list[Erreurs]], chemin: Path) -> Non
     ax.legend(fontsize=8, loc="lower right")
     fig.tight_layout()
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(chemin)
+    fig.savefig(chemin, metadata={"CreationDate": None})  # PDF reproductible
     plt.close(fig)
 
 
@@ -243,7 +243,7 @@ def figure_stabilite(experiences: list[Stabilite], chemin: Path) -> None:
     ax.legend(fontsize=8, loc="upper left")
     fig.tight_layout()
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(chemin)
+    fig.savefig(chemin, metadata={"CreationDate": None})  # PDF reproductible
     plt.close(fig)
 
 
